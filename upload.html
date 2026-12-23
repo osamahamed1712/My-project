@@ -138,12 +138,18 @@
           throw new Error("الملف لا يحتوي على بيانات كافية.");
         }
 
-        const headers = matrix[0].map(normalizeHeader);
+       const headers = matrix[0].map(normalizeHeader);
+        const activeKeys = [...new Set(headers.filter(k => !shouldIgnoreColumn(k)))];
         const rows = [];
 
         for (let r = 1; r < matrix.length; r++) {
           const obj = {};
           let hasValue = false;
+
+          for (const key of activeKeys) {
+            obj[key] = null;
+          }
+
           for (let c = 0; c < headers.length; c++) {
             const key = headers[c];
             if (shouldIgnoreColumn(key)) continue;
