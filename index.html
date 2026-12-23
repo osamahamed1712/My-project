@@ -355,22 +355,48 @@ $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n
   const cleanBtn = btn.cloneNode(true);
   btn.replaceWith(cleanBtn);
 
+  function findNewReqButton(){
+    // ابحث عن زر "طلب جديد" / "New request" أو أي عنصر ينادي على openN
+    const candidates = Array.from(document.querySelectorAll("button, a, [role='button'], [onclick]"));
+    return candidates.find(el => {
+      if(el.id === "search_req_btn") return false;
+      const txt = (el.textContent || "").trim();
+      const oc = (el.getAttribute("onclick") || "");
+      return /طلب\s*جديد|new\s*request/i.test(txt) || /openN\s*\(/i.test(oc);
+    }) || null;
+  }
+
   cleanBtn.addEventListener("click", function(e){
     e.preventDefault();
     const partNo = (inp.value || "").trim();
 
-    const modal = document.getElementById("nw_m");
-    if(modal){
-      modal.style.display = "block";
-      modal.classList.remove("hidden");
-      const partInput = modal.querySelector('input[name*="part" i], input[id*="part" i], input, textarea');
-      if(partInput && partNo){
-        partInput.value = partNo;
-        partInput.dispatchEvent(new Event("input", {bubbles:true}));
-      }
+    // 1) جرّب نداء openN لو متاحة في النطاق العام
+    if(typeof window.openN === "function"){
+      window.openN(partNo);
       return;
     }
 
+    // 2) انسخ/نفّذ ضغطة زر "طلب جديد" الأصلي بكل مستمعاته
+    const newBtn = findNewReqButton();
+    if(newBtn){
+      // لو في حقل رقم جوه نافذة الطلب، حضّره قبل أو بعد الفتح
+      newBtn.click();
+
+      setTimeout(() => {
+        const modal = document.getElementById("nw_m") || document.querySelector(".modal.open, .modal.show, [id*='modal'][style*='block'], dialog[open]");
+        if(modal && partNo){
+          const partInput = modal.querySelector('input[name*="part" i], input[id*="part" i], input[placeholder*="part" i], input, textarea');
+          if(partInput){
+            partInput.value = partNo;
+            partInput.dispatchEvent(new Event("input", {bubbles:true}));
+            partInput.dispatchEvent(new Event("change", {bubbles:true}));
+          }
+        }
+      }, 80);
+      return;
+    }
+
+    // 3) احتياطي أخير لو الزر الأصلي مش موجود في الصفحة وقت الضغط
     if(typeof FORM === "string" && FORM){
       const url = partNo
         ? FORM + (FORM.includes("?") ? "&" : "?") + "Part%20No.=" + encodeURIComponent(partNo)
@@ -379,16 +405,7 @@ $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n
       return;
     }
 
-    // ضع رابط Smartsheet هنا كبديل أخير
-    const fallbackUrl = "";
-    if(fallbackUrl){
-      const url = partNo
-        ? fallbackUrl + (fallbackUrl.includes("?") ? "&" : "?") + "Part%20No.=" + encodeURIComponent(partNo)
-        : fallbackUrl;
-      window.open(url, "_blank", "noopener");
-    } else {
-      alert("أضف رابط Smartsheet في fallbackUrl أو تأكد من وجود نافذة الطلب.");
-    }
+    alert("لم يتم العثور على زر (طلب جديد) في الصفحة.");
   });
 })();
 </script>
