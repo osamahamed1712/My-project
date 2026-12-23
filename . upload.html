@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>رفع ملفات المخزن - Supabase</title>
+  <style>
+    body { font-family: system-ui, Tahoma, Arial, sans-serif; max-width: 780px; margin: 32px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    label { display: block; margin-top: 14px; font-weight: 600; }
+    select, input[type="file"], button { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 15px; }
+    button { background: #0284c7; color: #fff; border: none; font-weight: 700; cursor: pointer; margin-top: 18px; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow: auto; margin-top: 16px; font-size: 13px; direction: ltr; text-align: left; }
+    .hint { font-size: 13px; color: #475569; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>رفع وتحديث ملفات المخزن والتحويل</h2>
+    <p class="hint">يقرأ ملف CSV (UTF-8)، يتجاهل الأعمدة الفارغة و _1 / _2، ويعمل upsert على الجدول المختار فقط.</p>
+
+    <label for="fileType">نوع الملف</label>
+    <select id="fileType">
+      <option value="stock_igi">IGI — المخزن الرئيسي (stock_igi)</option>
+      <option value="stock_rfi">RFI — بواقي تركيبات (stock_rfi)</option>
+      <option value="stock_repaired">Repaired — قطع مصلّحة (stock_repaired)</option>
+      <option value="part_substitutions">Substitution — قديم إلى جديد (part_substitutions)</option>
+      <option value="part_ds_crossref">DS — تحويل OEM / SIG (part_ds_crossref)</option>
+    </select>
+
+    <label for="csvFile">ملف CSV</label>
+    <input id="csvFile" type="file" accept=".csv,text/csv" />
+
+    <button id="uploadBtn" type="button">رفع وتحديث الآن</button>
+    <pre id="log">جاهز...</pre>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://eazvepmjxbmfqnaacngy.supabase.co";
+    const SUPABASE_ANON_KEY = "PUT_YOUR_ANON_KEY_HERE";
+
+    const logEl = document.getElementById("log");
+    const log = (msg) => { logEl.textContent = msg; };
+
+    function detectDelimiter(headerLine) {
+      const commas = (headerLine.match(/,/g) || []).length;
+      const semis = (headerLine.match(/;/g) || []).length;
+      const tabs = (headerLine.match(/\t/g) || []).length;
+      if (semis > commas && semis >= tabs) return ";";
+      if (tabs > commas && tabs > semis) return "\t";
+      return ",";
+    }
+
+    function parseCSV(text) {
+      const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n").filter(l => l.trim() !== "");
+      if (lines.length < 2) return [];
+      const delim = detectDelimiter(lines[0]);
+
+      const splitRow = (line) => {
+        const out = [];
+        let cur = "", inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+            else inQuotes = !inQuotes;
+          } else if (ch === delim && !inQuotes) {
+            out.push(cur.trim()); cur = "";
+          } else cur += ch;
+        }
+        out.push(cur.trim());
+        return out;
+      };
+
+      const rawHeaders = splitRow(lines[0]);
+      const rows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const vals = splitRow(lines[i]);
+        const obj = {};
+        rawHeaders.forEach((h, idx) => {
+          const cleanH = (h || "").trim();
+          if (!cleanH || /^_\d+$/.test(cleanH)) return;
+          obj[cleanH] = (vals[idx] ?? "").trim();
+        });
+        if (Object.values(obj).some(v => v !== "" && v.toUpperCase() !== "NULL")) {
+          rows.push(obj);
+        }
+      }
+      return rows;
+    }
+
+    const normKey = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const pick = (row, aliases) => {
+      const entries = Object.entries(row);
+      for (const a of aliases) {
+        const target = normKey(a);
+        const found = entries.find(([k, v]) => normKey(k) === target && v && v.toUpperCase() !== "NULL");
+        if (found) return found[1];
+      }
+      return null;
+    };
+
+    function mapRows(type, rawRows) {
+      if (type === "stock_igi" || type === "stock_rfi" || type === "stock_repaired") {
+        const map = new Map();
+        for (const r of rawRows) {
+          const part_number = pick(r, ["part_number", "dsno", "ds_no", "ds no", "part_no", "sig_no", "sig no"]);
+          if (!part_number) continue;
+          const qtyRaw = pick(r, ["qty", "quantity", "stock", "balance"]);
+          const qty = qtyRaw !== null && !Number.isNaN(Number(qtyRaw)) ? Number(qtyRaw) : 0;
+          map.set(part_number, {
+            part_number,
+            description: pick(r, ["description", "desc", "name"]) || null,
+            supplier: pick(r, ["supplier", "suppl", "vendor"]) || null,
+            qty,
+            updated_at: new Date().toISOString()
+          });
+        }
+        return { rows: [...map.values()], onConflict: "part_number" };
+      }
+
+      if (type === "part_substitutions") {
+        const map = new Map();
+        for (const r of rawRows) {
+          const old_part_number = pick(r, ["old_part_number", "old", "old_part", "from", "replaced_part"]);
+          const new_part_number = pick(r, ["new_part_number", "new", "new_part", "to", "substitution", "replacement"]);
+          if (!old_part_number || !new_part_number) continue;
+          const key = `${old_part_number}__${new_part_number}`;
+          map.set(key, {
+            old_part_number,
+            new_part_number,
+            notes: pick(r, ["notes", "note", "remark", "reason"]) || null,
+            updated_at: new Date().toISOString()
+          });
+        }
+        return { rows: [...map.values()], onConflict: "old_part_number,new_part_number" };
+      }
+
+      const map = new Map();
+      for (const r of rawRows) {
+        const oem_part_number = pick(r, ["oem_part_number", "oem", "machine_part", "ds_no", "ds no", "part_number"]);
+        const sig_part_number = pick(r, ["sig_part_number", "sig", "sig_no", "sig no"]);
+        if (!oem_part_number || !sig_part_number) continue;
+        const key = `${oem_part_number}__${sig_part_number}`;
+        map.set(key, {
+          oem_part_number,
+          sig_part_number,
+          ds_code: pick(r, ["ds_code", "dsno", "ds", "code"]) || null,
+          supplier: pick(r, ["supplier", "suppl", "vendor"]) || null,
+          updated_at: new Date().toISOString()
+        });
+      }
+      return { rows: [...map.values()], onConflict: "oem_part_number,sig_part_number" };
+    }
+
+    document.getElementById("uploadBtn").addEventListener("click", async () => {
+      const type = document.getElementById("fileType").value;
+      const file = document.getElementById("csvFile").files[0];
+      if (!file) return log("اختر ملف CSV أولاً.");
+      if (SUPABASE_ANON_KEY === "sb_publishable_ue9crRve4RqIqIPIdfMWLg_ey3wQhW8") return log("ضع anon key الخاص بـ Supabase داخل upload.html أولاً.");
+
+      const btn = document.getElementById("uploadBtn");
+      btn.disabled = true;
+      try {
+        const text = await file.text();
+        const rawRows = parseCSV(text);
+        const { rows, onConflict } = mapRows(type, rawRows);
+        if (!rows.length) return log("لم يتم العثور على صفوف صالحة بعد مطابقة الأعمدة.");
+
+        const batchSize = 500;
+        let uploaded = 0;
+        for (let i = 0; i < rows.length; i += batchSize) {
+          const chunk = rows.slice(i, i + batchSize);
+          const url = `${SUPABASE_URL}/rest/v1/${type}?on_conflict=${encodeURIComponent(onConflict)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              "apikey": SUPABASE_ANON_KEY,
+              "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+              "Content-Type": "application/json",https://github.com/osamahamed1712/My-project/tree/main
+              "Prefer": "resolution=merge-duplicates,return=minimal"
+            },
+            body: JSON.stringify(chunk)
+          });
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`Batch ${i / batchSize + 1} failed (${res.status}): ${errText}`);
+          }
+          uploaded += chunk.length;
+          log(`جاري الرفع... ${uploaded} / ${rows.length}`);
+        }
+        log(`تم التحديث بنجاح إلى ${type}: ${uploaded} صف.`);
+      } catch (err) {
+        log("خطأ:\n" + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
