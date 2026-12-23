@@ -340,15 +340,24 @@ $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n
 })();
 (function(){
   const inp = document.querySelector('input[type="search"], input[type="text"], #q');
-  const btn = document.getElementById("search_req_btn");
-  if(!btn) return;
+  if(!inp) return;
+
+  let btn = document.getElementById("search_req_btn");
+  if(!btn){
+    btn = document.createElement("button");
+    btn.id = "search_req_btn";
+    btn.type = "button";
+    btn.textContent = "طلب رقم";
+    btn.style.cssText = "margin-inline-start:8px;padding:8px 12px;border-radius:8px;border:1px solid currentColor;cursor:pointer;white-space:nowrap;flex-shrink:0;";
+    inp.insertAdjacentElement("afterend", btn);
+  }
 
   const cleanBtn = btn.cloneNode(true);
   btn.replaceWith(cleanBtn);
 
   cleanBtn.addEventListener("click", function(e){
     e.preventDefault();
-    const partNo = (inp && inp.value ? inp.value : "").trim();
+    const partNo = (inp.value || "").trim();
 
     const modal = document.getElementById("nw_m");
     if(modal){
@@ -370,7 +379,7 @@ $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n
       return;
     }
 
-    // ضع رابط Smartsheet المباشر هنا كخيار أخير
+    // ضع رابط Smartsheet هنا كبديل أخير
     const fallbackUrl = "";
     if(fallbackUrl){
       const url = partNo
@@ -378,7 +387,7 @@ $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n
         : fallbackUrl;
       window.open(url, "_blank", "noopener");
     } else {
-      alert("افتح نافذة الطلب أو ضع رابط Smartsheet في fallbackUrl.");
+      alert("أضف رابط Smartsheet في fallbackUrl أو تأكد من وجود نافذة الطلب.");
     }
   });
 })();
