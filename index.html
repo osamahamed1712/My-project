@@ -338,15 +338,36 @@ if(pr)q.push(["Problem Description",pr]);if(sn)q.push(["Station",sn]);
 const u=FORM+"?"+q.map(x=>encodeURIComponent(x[0])+"="+encodeURIComponent(x[1])).join("&");e.remove();window.location.href=u}}
 $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n;if(p)openN(p)});
 })();
-document.addEventListener("click",function(e){
-  if(e.target&&e.target.id==="rq_go"){
-    e.preventDefault();
-    const q=(document.querySelector('input[type="search"],input[type="text"]')?.value||"").trim();
-    if(typeof openN==="function")return openN(q);
-    const btn=document.querySelector('[data-n]');
-    if(btn){btn.dataset.n=q;btn.click();}
-  }
-});
+(function(){
+  const inp = document.querySelector('input[type="search"], input[type="text"], #q');
+  if(!inp || document.getElementById("search_req_btn")) return;
+
+  const btn = document.createElement("button");
+  btn.id = "search_req_btn";
+  btn.type = "button";
+  btn.textContent = "طلب رقم";
+  btn.style.cssText = "margin-inline-start:8px;padding:8px 12px;border-radius:8px;border:1px solid currentColor;cursor:pointer;white-space:nowrap;";
+
+  inp.insertAdjacentElement("afterend", btn);
+
+  btn.addEventListener("click", function(){
+    const partNo = (inp.value || "").trim();
+    const existing = document.querySelector("[data-n]");
+    if(existing && partNo){
+      existing.dataset.n = partNo;
+      existing.click();
+      return;
+    }
+    if(typeof openN === "function"){
+      openN(partNo);
+      return;
+    }
+    if(typeof FORM === "string" && FORM){
+      const qs = new URLSearchParams([["Part No.", partNo]]);
+      window.location.href = FORM + "?" + qs.toString();
+    }
+  });
+})();
 </script>
 <style>#rq.card{display:none!important}</style>
 </body>
