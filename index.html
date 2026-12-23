@@ -340,31 +340,45 @@ $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n
 })();
 (function(){
   const inp = document.querySelector('input[type="search"], input[type="text"], #q');
-  if(!inp || document.getElementById("search_req_btn")) return;
+  const btn = document.getElementById("search_req_btn");
+  if(!btn) return;
 
-  const btn = document.createElement("button");
-  btn.id = "search_req_btn";
-  btn.type = "button";
-  btn.textContent = "طلب رقم";
-  btn.style.cssText = "margin-inline-start:8px;padding:8px 12px;border-radius:8px;border:1px solid currentColor;cursor:pointer;white-space:nowrap;";
+  const cleanBtn = btn.cloneNode(true);
+  btn.replaceWith(cleanBtn);
 
-  inp.insertAdjacentElement("afterend", btn);
+  cleanBtn.addEventListener("click", function(e){
+    e.preventDefault();
+    const partNo = (inp && inp.value ? inp.value : "").trim();
 
-  btn.addEventListener("click", function(){
-    const partNo = (inp.value || "").trim();
-    const existing = document.querySelector("[data-n]");
-    if(existing && partNo){
-      existing.dataset.n = partNo;
-      existing.click();
+    const modal = document.getElementById("nw_m");
+    if(modal){
+      modal.style.display = "block";
+      modal.classList.remove("hidden");
+      const partInput = modal.querySelector('input[name*="part" i], input[id*="part" i], input, textarea');
+      if(partInput && partNo){
+        partInput.value = partNo;
+        partInput.dispatchEvent(new Event("input", {bubbles:true}));
+      }
       return;
     }
-    if(typeof openN === "function"){
-      openN(partNo);
-      return;
-    }
+
     if(typeof FORM === "string" && FORM){
-      const qs = new URLSearchParams([["Part No.", partNo]]);
-      window.location.href = FORM + "?" + qs.toString();
+      const url = partNo
+        ? FORM + (FORM.includes("?") ? "&" : "?") + "Part%20No.=" + encodeURIComponent(partNo)
+        : FORM;
+      window.open(url, "_blank", "noopener");
+      return;
+    }
+
+    // ضع رابط Smartsheet المباشر هنا كخيار أخير
+    const fallbackUrl = "";
+    if(fallbackUrl){
+      const url = partNo
+        ? fallbackUrl + (fallbackUrl.includes("?") ? "&" : "?") + "Part%20No.=" + encodeURIComponent(partNo)
+        : fallbackUrl;
+      window.open(url, "_blank", "noopener");
+    } else {
+      alert("افتح نافذة الطلب أو ضع رابط Smartsheet في fallbackUrl.");
     }
   });
 })();
