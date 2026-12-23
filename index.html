@@ -355,73 +355,23 @@ $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n
   const cleanBtn = btn.cloneNode(true);
   btn.replaceWith(cleanBtn);
 
-  function findNewReqButton(){
-    const candidates = Array.from(document.querySelectorAll("button, a, [role='button'], [onclick]"));
-    return candidates.find(el => {
-      if(el.id === "search_req_btn") return false;
-      const txt = (el.textContent || "").trim();
-      const oc = (el.getAttribute("onclick") || "");
-      return /طلب\s*جديد|new\s*request/i.test(txt) || /openN\s*\(/i.test(oc);
-    }) || null;
-  }
-
-  function fillModalPart(partNo){
-    if(!partNo) return;
-    setTimeout(() => {
-      const modal = document.getElementById("nw_m") || document.querySelector(".modal.open, .modal.show, [id*='modal'][style*='block'], dialog[open]");
-      if(!modal) return;
-      const partInput = modal.querySelector('input[name*="part" i], input[id*="part" i], input[placeholder*="part" i], input, textarea');
-      if(partInput){
-        partInput.value = partNo;
-        partInput.dispatchEvent(new Event("input", {bubbles:true}));
-        partInput.dispatchEvent(new Event("change", {bubbles:true}));
-      }
-    }, 100);
-  }
+  const SMARTSHEET_FORM = "https://app.smartsheet.com/b/form/4229c47133d04c4aa243f692b3c9aacf";
 
   cleanBtn.addEventListener("click", function(e){
     e.preventDefault();
     const partNo = (inp.value || "").trim();
 
-    // 1) لو في دالة فتح الطلب العامة
     if(typeof window.openN === "function"){
       window.openN(partNo);
-      fillModalPart(partNo);
       return;
     }
 
-    // 2) جرّب زر "طلب جديد" حتى لو كان مخفي أو معطّل مؤقتاً
-    const newBtn = findNewReqButton();
-    if(newBtn){
-      const wasDisabled = newBtn.disabled;
-      newBtn.disabled = false;
-      newBtn.removeAttribute("disabled");
-      newBtn.click();
-      if(wasDisabled) newBtn.disabled = true;
-      fillModalPart(partNo);
-      return;
-    }
+    const baseUrl = (typeof FORM === "string" && FORM) ? FORM : SMARTSHEET_FORM;
+    const url = partNo
+      ? baseUrl + (baseUrl.includes("?") ? "&" : "?") + "Part%20No.=" + encodeURIComponent(partNo)
+      : baseUrl;
 
-    // 3) افتح المودال مباشرةً لو موجود في DOM
-    const modal = document.getElementById("nw_m");
-    if(modal){
-      modal.style.display = "block";
-      modal.classList.remove("hidden", "hide");
-      fillModalPart(partNo);
-      return;
-    }
-
-    // 4) افتح رابط Smartsheet / FORM مع تمرير الرقم الجديد
-    const formUrl = (typeof FORM === "string" && FORM) ? FORM : "";
-    if(formUrl){
-      const url = partNo
-        ? formUrl + (formUrl.includes("?") ? "&" : "?") + "Part%20No.=" + encodeURIComponent(partNo)
-        : formUrl;
-      window.open(url, "_blank", "noopener");
-      return;
-    }
-
-    alert("لم يتم العثور على نافذة أو رابط الطلب.");
+    window.open(url, "_blank", "noopener");
   });
 })();
 </script>
