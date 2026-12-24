@@ -317,9 +317,10 @@ async function doLogin(){const m=$("lg_m");m.textContent="";try{// يدمج صف
 
         window.__partMeta[key] = {
           repaired_qty: rep,
-          rfi_text: x.rfi_text || '',
-          old_part_numbers: x.old_part_numbers || ''
-        };
+      rfi_text: x.rfi_text || '',
+      rfi_qty: Number(x.rfi_qty || 0),
+      old_part_numbers: x.old_part_numbers || ''
+    };
 
         m.set(key, [
           pn,
