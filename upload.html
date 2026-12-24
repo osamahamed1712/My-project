@@ -18,7 +18,7 @@
 <body>
   <div class="card">
     <h2>رفع وتحديث ملفات المخزن والتحويل</h2>
-    <p class="hint">يقرأ ملف CSV (UTF-8)، يتجاهل الأعمدة الفارغة و _1 / _2، ويعمل upsert على الجدول المختار فقط.</p>
+    <p class="hint">يقرأ ملف CSV (UTF-8)، يوحّد Material / Part Number / SIG في part_number، يتجاهل الأعمدة الفارغة و _1 / _2، ويعمل upsert على الجدول المختار فقط.</p>
 
     <label for="fileType">نوع الملف</label>
     <select id="fileType">
@@ -110,6 +110,38 @@
       return !col || /^_?\d+$/.test(col) || /_(1|2)$/.test(col);
     }
 
+    function resolvePartNumber(obj) {
+      const candidates = [
+        obj.part_number,
+        obj.material,
+        obj.matrial,
+        obj.sig,
+        obj.part_no,
+        obj.item_code
+      ];
+      for (const v of candidates) {
+        if (v !== null && v !== undefined) {
+          const s = String(v).trim();
+          if (s !== "") return s;
+        }
+      }
+      return "";
+    }
+
+    function dedupeChunk(chunk, onConflict) {
+      const conflictCols = onConflict.split(",").map(s => s.trim()).filter(Boolean);
+      if (!conflictCols.length) return chunk;
+      const seen = new Set();
+      const out = [];
+      for (const row of chunk) {
+        const key = conflictCols.map(c => String(row[c] ?? "")).join("||");
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        out.push(row);
+      }
+      return out;
+    }
+
     document.getElementById("uploadBtn").addEventListener("click", async () => {
       const btn = document.getElementById("uploadBtn");
       const type = document.getElementById("fileType").value;
@@ -138,9 +170,12 @@
           throw new Error("الملف لا يحتوي على بيانات كافية.");
         }
 
-       const headers = matrix[0].map(normalizeHeader);
+        const headers = matrix[0].map(normalizeHeader);
         const activeKeys = [...new Set(headers.filter(k => !shouldIgnoreColumn(k)))];
+        if (!activeKeys.includes("part_number")) activeKeys.push("part_number");
+
         const rows = [];
+        let skippedEmptyKey = 0;
 
         for (let r = 1; r < matrix.length; r++) {
           const obj = {};
@@ -159,11 +194,25 @@
               hasValue = true;
             }
           }
-          if (hasValue) rows.push(obj);
+
+          if (!hasValue) continue;
+
+          const partNumber = resolvePartNumber(obj);
+          if (!partNumber) {
+            skippedEmptyKey++;
+            continue;
+          }
+
+          obj.part_number = partNumber;
+          if (!obj.material && activeKeys.includes("material")) {
+            obj.material = partNumber;
+          }
+
+          rows.push(obj);
         }
 
         if (!rows.length) {
-          throw new Error("لم يتم العثور على صفوف صالحة بعد التنظيف.");
+          throw new Error("لم يتم العثور على صفوف صالحة بعد التنظيف (تأكد من وجود material أو part_number أو sig).");
         }
 
         const onConflict = CONFLICT_MAP[type] || "part_number";
@@ -171,20 +220,31 @@
         let uploaded = 0;
 
         for (let i = 0; i < rows.length; i += batchSize) {
-          const chunk = rows.slice(i, i + batchSize);
+          const rawChunk = rows.slice(i, i + batchSize);
+          const chunk = dedupeChunk(rawChunk, onConflict);
           const url = `${SUPABASE_URL}/rest/v1/${type}?on_conflict=${encodeURIComponent(onConflict)}`;
+
           const res = await fetch(url, {
             method: "POST",
             headers: {
               "apikey": SUPABASE_ANON_KEY,
-              "Authorization": `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(chunk) });  if (!res.ok) { const errText = await res.text(); throw new Error(`Batch ${Math.floor(i / batchSize) + 1} failed (${res.status}):${errText}`);
+              "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
+              "Content-Type": "application/json",
+              "Prefer": "resolution=merge-duplicates,return=minimal"
+            },
+            body: JSON.stringify(chunk)
+          });
+
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`Batch ${Math.floor(i / batchSize) + 1} failed (${res.status}):${errText}`);
           }
 
           uploaded += chunk.length;
-          log(`جاري الرفع... ${uploaded} /${rows.length}`);
+          log(`جاري الرفع... ${uploaded} / ${rows.length} (مستبعد بدون كود: ${skippedEmptyKey})`);
         }
 
-        log(`تم التحديث بنجاح إلى ${type}:${uploaded} صف.`);
+        log(`تم التحديث بنجاح إلى ${type}: ${uploaded} صف (مستبعد بدون كود: ${skippedEmptyKey}).`);
       } catch (err) {
         log("خطأ:\n" + err.message);
       } finally {
