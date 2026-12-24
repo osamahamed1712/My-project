@@ -192,7 +192,7 @@ function dedupeParts(rows = []) {
 async function loadStock() {
   const { data, error } = await sb
     .from('v_parts_search')
-    .select('id, part_number, substitution, description, manufacturer_code, quantity, location, old_part_numbers, rfi_text, repaired_qty, last_updated')
+   .select('id, part_number, substitution, description, manufacturer_code, quantity, location, old_part_numbers, rfi_text, rfi_qty, repaired_qty, last_updated')
     .order('last_updated', { ascending: false, nullsFirst: false });
 
   if (error) {
