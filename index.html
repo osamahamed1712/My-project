@@ -341,14 +341,6 @@ async function doLogin(){const m=$("lg_m");m.textContent="";try{// يدمج صف
       window.__dateFull = newest || '';
       if (newest) date = newest.slice(0, 10);
       idx(); lbl(); run();
-
-document.querySelectorAll('.card').forEach(card => {
-
-    line.style.cssText = 'flex-basis:100%;margin-top:8px;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:12px;color:#475569;text-align:start;';
-    card.appendChild(line);
-    card.dataset.rfiLine = '1';
-  }
-});
     } catch (e) { console.error('renderWarehouse error:', e); }
   };const em=$("lg_e").value.trim(),pw=$("lg_p").value;const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error){m.textContent=t("bad");return}user=r.data.user;try{localStorage.setItem("last_email",em)}catch(x){}if(window.offerBio)window.offerBio(em,pw);await boot()}catch(e){m.textContent=t("net")}}
 async function boot(){document.documentElement.classList.remove("lock");const e=$("lgn");if(e)e.remove();if(window.mkDrawer)window.mkDrawer();
