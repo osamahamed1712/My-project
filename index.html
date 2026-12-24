@@ -208,6 +208,7 @@ async function loadStock() {
   })));
 
   try { localStorage.setItem('sb_stock_cache', JSON.stringify(clean)); } catch (e) {}
+  window.__lastCleanStock = clean;
   return clean;
 }
 
@@ -341,21 +342,22 @@ async function doLogin(){const m=$("lg_m");m.textContent="";try{// يدمج صف
       if (newest) date = newest.slice(0, 10);
       idx(); lbl(); run();
 
-      // إضافة شارة "مُصلّح" على الكروت الظاهرة بدون تعديل دالة الرسم الأصلية
-      document.querySelectorAll('.card').forEach(card => {
-        if (card.dataset.repBadge) return;
-        const pnEl = card.querySelector('.pn');
-        if (!pnEl) return;
-        const meta = window.__partMeta[_k(pnEl.textContent)];
-        if (meta && meta.repaired_qty > 0) {
-          card.dataset.repBadge = '1';
-          const row = card.querySelector('.row') || card;
-          const badge = document.createElement('span');
-          badge.className = 'note';
-          badge.textContent = (typeof L !== 'undefined' && L === 'en' ? 'Repaired: ' : 'مُصلّح: ') + meta.repaired_qty;
-          row.appendChild(badge);
-        }
-      });
+      // إضافة شارة "RFI" على الكروت الظاهرة بدون تعديل دالة الرسم الأصلية
+document.querySelectorAll('.card').forEach(card => {
+  if (card.dataset.rfiBadge) return;
+  const pnEl = card.querySelector('.pn');
+  if (!pnEl) return;
+  const key = normKey(pnEl.textContent);
+  const item = (window.__lastCleanStock || []).find(x => normKey(x.part_number) === key);
+  const rfiQty = Number(item?.rfi_qty || 0);
+  if (rfiQty > 0) {
+    const badge = document.createElement('span');
+    badge.textContent = `RFI: ${rfiQty}`;
+    badge.style.cssText = 'margin-inline-start:6px;padding:2px 6px;border-radius:6px;font-size:12px;background:#e0f2fe;color:#0369a1;font-weight:700;';
+    pnEl.appendChild(badge);
+    card.dataset.rfiBadge = '1';
+  }
+});
     } catch (e) { console.error('renderWarehouse error:', e); }
   };const em=$("lg_e").value.trim(),pw=$("lg_p").value;const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error){m.textContent=t("bad");return}user=r.data.user;try{localStorage.setItem("last_email",em)}catch(x){}if(window.offerBio)window.offerBio(em,pw);await boot()}catch(e){m.textContent=t("net")}}
 async function boot(){document.documentElement.classList.remove("lock");const e=$("lgn");if(e)e.remove();if(window.mkDrawer)window.mkDrawer();
