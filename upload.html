@@ -48,6 +48,17 @@
       part_ds_crossref: "part_number,manufacturer"
     };
 
+    // عدّل القوائم دي لو أي جدول عندك له أسماء أعمدة مختلفة
+    const TABLE_COLUMNS = {
+      stock_igi: ["part_number", "material", "description", "manufacturer", "quantity", "location", "updated_at"],
+      stock_rfi: ["part_number", "description", "rfi_text", "quantity", "updated_at"],
+      stock_repaired: ["part_number", "description", "quantity", "updated_at"],
+      part_substitutions: ["part_number", "substitute_part_number", "notes", "updated_at"],
+      part_ds_crossref: ["part_number", "manufacturer", "updated_at"]
+    };
+
+    const NUMERIC_COLUMNS = new Set(["quantity", "qty"]);
+
     const logEl = document.getElementById("log");
     const log = (msg) => { logEl.textContent = msg; };
 
@@ -121,7 +132,7 @@
         const v = obj[k];
         if (v !== null && v !== undefined) {
           const s = String(v).trim();
-          if (s !== "") return s;
+          if (s !== "" && !/^null$/i.test(s)) return s;
         }
       }
       return "";
@@ -129,27 +140,42 @@
 
     function resolvePartNumber(obj) {
       return pickFirstNonEmpty(obj, [
-        "part_number",
-        "sig_no",
-        "sig",
-        "material",
-        "matrial",
-        "part_no",
-        "item_code"
+        "part_number", "sig_no", "sig", "material", "matrial", "part_no", "item_code"
       ]);
     }
 
     function resolveManufacturer(obj) {
       return pickFirstNonEmpty(obj, [
-        "manufacturer",
-        "ds_no",
-        "dsno_no_spacing_in_gyessel_nos",
-        "manufacturer_part_number",
-        "ds_part_number",
-        "manuf",
-        "vendor_part",
-        "ds_code"
+        "manufacturer", "ds_no", "dsno_no_spacing_in_gyessel_nos",
+        "manufacturer_part_number", "ds_part_number", "manuf", "vendor_part", "ds_code"
       ]);
+    }
+
+    function toIntOrNull(v) {
+      if (v === null || v === undefined || v === "") return null;
+      const cleaned = String(v).replace(/[^\d-]/g, "");
+      if (!cleaned || cleaned === "-") return null;
+      const n = parseInt(cleaned, 10);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function filterRowForTable(obj, table, nowIso) {
+      const allowed = TABLE_COLUMNS[table] || Object.keys(obj);
+      const out = {};
+      for (const col of allowed) {
+        if (col === "updated_at") {
+          out[col] = nowIso;
+          continue;
+        }
+        const val = obj[col];
+        if (NUMERIC_COLUMNS.has(col)) {
+          const n = toIntOrNull(val);
+          if (n !== null) out[col] = n;
+        } else if (val !== undefined && val !== null && String(val).trim() !== "" && !/^null$/i.test(String(val).trim())) {
+          out[col] = String(val).trim();
+        }
+      }
+      return out;
     }
 
     function dedupeChunk(chunk, onConflict) {
@@ -178,7 +204,7 @@
       }
 
       btn.disabled = true;
-      log("جاري قراءة الملف...");
+      log(`جاري قراءة الملف: ${file.name}`);
 
       try {
         const rawText = await file.text();
@@ -191,9 +217,7 @@
         }
 
         const headers = matrix[0].map(normalizeHeader);
-        const activeKeys = [...new Set(headers.filter(k => !shouldIgnoreColumn(k)))];
-        if (!activeKeys.includes("part_number")) activeKeys.push("part_number");
-
+        const nowIso = new Date().toISOString();
         const rows = [];
         let skippedEmptyKey = 0;
 
@@ -201,15 +225,11 @@
           const obj = {};
           let hasValue = false;
 
-          for (const key of activeKeys) {
-            obj[key] = null;
-          }
-
           for (let c = 0; c < headers.length; c++) {
             const key = headers[c];
             if (shouldIgnoreColumn(key)) continue;
             const val = matrix[r][c] !== undefined ? String(matrix[r][c]).trim() : "";
-            if (val !== "") {
+            if (val !== "" && !/^null$/i.test(val)) {
               obj[key] = val;
               hasValue = true;
             }
@@ -230,18 +250,28 @@
               skippedEmptyKey++;
               continue;
             }
-            rows.push({
-              part_number: partNumber,
-              manufacturer
-            });
+            rows.push({ part_number: partNumber, manufacturer, updated_at: nowIso });
             continue;
           }
 
-          if (!obj.material && activeKeys.includes("material")) {
-            obj.material = partNumber;
+          if (type === "part_substitutions") {
+            const sub = pickFirstNonEmpty(obj, ["substitute_part_number", "substitution", "substitute", "old_part_number", "alt"]);
+            if (!sub) {
+              skippedEmptyKey++;
+              continue;
+            }
+            obj.substitute_part_number = sub;
           }
 
-          rows.push(obj);
+          if (!obj.material) obj.material = partNumber;
+          if (!obj.quantity && obj.qty) obj.quantity = obj.qty;
+
+          const cleanRow = filterRowForTable(obj, type, nowIso);
+          if (!cleanRow.part_number) {
+            skippedEmptyKey++;
+            continue;
+          }
+          rows.push(cleanRow);
         }
 
         if (!rows.length) {
@@ -272,14 +302,14 @@
 
           if (!res.ok) {
             const errText = await res.text();
-            throw new Error(`Batch ${Math.floor(i / batchSize) + 1} failed (${res.status}):${errText}`);
+            throw new Error(`Batch ${Math.floor(i / batchSize) + 1} failed (${res.status}): ${errText}`);
           }
 
           uploaded += chunk.length;
-          log(`جاري الرفع... ${uploaded} / ${rows.length} (مستبعد بدون كود: ${skippedEmptyKey})`);
+          log(`جاري الرفع (${file.name})... ${uploaded} / ${rows.length} (مستبعد بدون كود: ${skippedEmptyKey})`);
         }
 
-        log(`تم التحديث بنجاح إلى ${type}: ${uploaded} صف (مستبعد بدون كود: ${skippedEmptyKey}).`);
+        log(`تم التحديث بنجاح إلى ${type} من الملف (${file.name}): ${uploaded} صف (مستبعد بدون كود: ${skippedEmptyKey}).`);
       } catch (err) {
         log("خطأ:\n" + err.message);
       } finally {
