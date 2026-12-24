@@ -18,7 +18,7 @@
 <body>
   <div class="card">
     <h2>رفع وتحديث ملفات المخزن والتحويل</h2>
-    <p class="hint">يقرأ ملف CSV (UTF-8)، يوحّد Material / Part Number / SIG في part_number، يوحّد أرقام الشركات المصنعة في manufacturer لملف DS، ويتجاهل الأعمدة الفارغة و _1 / _2.</p>
+    <p class="hint">يقرأ ملف CSV (UTF-8)، يوحّد SIG no / Material / Part Number في part_number، وDS no / Manufacturer في manufacturer لملف DS.</p>
 
     <label for="fileType">نوع الملف</label>
     <select id="fileType">
@@ -103,7 +103,13 @@
     }
 
     function normalizeHeader(h) {
-      return h.replace(/^\uFEFF/, "").trim().toLowerCase().replace(/\s+/g, "_");
+      return h
+        .replace(/^\uFEFF/, "")
+        .trim()
+        .toLowerCase()
+        .replace(/[()]/g, "")
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
     }
 
     function shouldIgnoreColumn(col) {
@@ -124,9 +130,10 @@
     function resolvePartNumber(obj) {
       return pickFirstNonEmpty(obj, [
         "part_number",
+        "sig_no",
+        "sig",
         "material",
         "matrial",
-        "sig",
         "part_no",
         "item_code"
       ]);
@@ -135,6 +142,8 @@
     function resolveManufacturer(obj) {
       return pickFirstNonEmpty(obj, [
         "manufacturer",
+        "ds_no",
+        "dsno_no_spacing_in_gyessel_nos",
         "manufacturer_part_number",
         "ds_part_number",
         "manuf",
@@ -165,10 +174,6 @@
 
       if (!file) {
         log("خطأ: اختر ملف CSV أولاً.");
-        return;
-      }
-      if (!SUPABASE_ANON_KEY || SUPABASE_ANON_KEY === "PUT_YOUR_ANON_KEY_HERE") {
-        log("خطأ: ضع مفتاح SUPABASE_ANON_KEY الحقيقي داخل upload.html أولاً.");
         return;
       }
 
@@ -225,11 +230,10 @@
               skippedEmptyKey++;
               continue;
             }
-            const cleanDsRow = {
+            rows.push({
               part_number: partNumber,
               manufacturer
-            };
-            rows.push(cleanDsRow);
+            });
             continue;
           }
 
@@ -241,7 +245,9 @@
         }
 
         if (!rows.length) {
-          throw new Error("لم يتم العثور على صفوف صالحة بعد التنظيف.");
+          throw new Error(
+            `لم يتم العثور على صفوف صالحة. الأعمدة المكتشفة: ${headers.join(", ")} | مستبعد: ${skippedEmptyKey}`
+          );
         }
 
         const onConflict = CONFLICT_MAP[type] || "part_number";
