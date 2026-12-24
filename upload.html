@@ -18,7 +18,7 @@
 <body>
   <div class="card">
     <h2>رفع وتحديث ملفات المخزن والتحويل</h2>
-    <p class="hint">يقرأ ملف CSV (UTF-8)، يوحّد Material / Part Number / SIG في part_number، يتجاهل الأعمدة الفارغة و _1 / _2، ويعمل upsert على الجدول المختار فقط.</p>
+    <p class="hint">يقرأ ملف CSV (UTF-8)، يوحّد Material / Part Number / SIG في part_number، يوحّد أرقام الشركات المصنعة في manufacturer لملف DS، ويتجاهل الأعمدة الفارغة و _1 / _2.</p>
 
     <label for="fileType">نوع الملف</label>
     <select id="fileType">
@@ -45,7 +45,7 @@
       stock_rfi: "part_number",
       stock_repaired: "part_number",
       part_substitutions: "part_number,substitute_part_number",
-      part_ds_crossref: "part_number,ds_part_number"
+      part_ds_crossref: "part_number,manufacturer"
     };
 
     const logEl = document.getElementById("log");
@@ -110,22 +110,37 @@
       return !col || /^_?\d+$/.test(col) || /_(1|2)$/.test(col);
     }
 
-    function resolvePartNumber(obj) {
-      const candidates = [
-        obj.part_number,
-        obj.material,
-        obj.matrial,
-        obj.sig,
-        obj.part_no,
-        obj.item_code
-      ];
-      for (const v of candidates) {
+    function pickFirstNonEmpty(obj, keys) {
+      for (const k of keys) {
+        const v = obj[k];
         if (v !== null && v !== undefined) {
           const s = String(v).trim();
           if (s !== "") return s;
         }
       }
       return "";
+    }
+
+    function resolvePartNumber(obj) {
+      return pickFirstNonEmpty(obj, [
+        "part_number",
+        "material",
+        "matrial",
+        "sig",
+        "part_no",
+        "item_code"
+      ]);
+    }
+
+    function resolveManufacturer(obj) {
+      return pickFirstNonEmpty(obj, [
+        "manufacturer",
+        "manufacturer_part_number",
+        "ds_part_number",
+        "manuf",
+        "vendor_part",
+        "ds_code"
+      ]);
     }
 
     function dedupeChunk(chunk, onConflict) {
@@ -202,8 +217,22 @@
             skippedEmptyKey++;
             continue;
           }
-
           obj.part_number = partNumber;
+
+          if (type === "part_ds_crossref") {
+            const manufacturer = resolveManufacturer(obj);
+            if (!manufacturer) {
+              skippedEmptyKey++;
+              continue;
+            }
+            const cleanDsRow = {
+              part_number: partNumber,
+              manufacturer
+            };
+            rows.push(cleanDsRow);
+            continue;
+          }
+
           if (!obj.material && activeKeys.includes("material")) {
             obj.material = partNumber;
           }
@@ -212,7 +241,7 @@
         }
 
         if (!rows.length) {
-          throw new Error("لم يتم العثور على صفوف صالحة بعد التنظيف (تأكد من وجود material أو part_number أو sig).");
+          throw new Error("لم يتم العثور على صفوف صالحة بعد التنظيف.");
         }
 
         const onConflict = CONFLICT_MAP[type] || "part_number";
