@@ -387,8 +387,8 @@ if (!window.__rfiObserverAttached) {
   });
   obs.observe(document.body, { childList: true, subtree: true });
 }
-applyRfiLines();
-    } catch (e) { console.error('renderWarehouse error:', e); }
+ applyRfiLines();
+  } catch (e) { console.error('renderWarehouse error:', e); }
   };const em=$("lg_e").value.trim(),pw=$("lg_p").value;const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error){m.textContent=t("bad");return}user=r.data.user;try{localStorage.setItem("last_email",em)}catch(x){}if(window.offerBio)window.offerBio(em,pw);await boot()}catch(e){m.textContent=t("net")}}
 async function boot(){document.documentElement.classList.remove("lock");const e=$("lgn");if(e)e.remove();if(window.mkDrawer)window.mkDrawer();
 await refreshWarehouseUI();if(!live)live=subscribeLiveUpdates(refreshWarehouseUI)}
