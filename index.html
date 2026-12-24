@@ -126,24 +126,63 @@ function dedupeParts(rows = []) {
     const key = normKey(row.part_number);
     if (!key) continue;
     const prev = map.get(key);
+
+    const pickText = (a, b) => {
+      const sa = String(a ?? '').trim();
+      const sb = String(b ?? '').trim();
+      return sa || sb || '';
+    };
+
+    const toNumOrNull = (v) => {
+      if (v === null || v === undefined || v === '') return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    };
+
+    const prevTime = new Date(prev?.updated_at || prev?.last_updated || 0).getTime() || 0;
+    const rowTime = new Date(row.updated_at || row.last_updated || 0).getTime() || 0;
+    const rowIsNewer = rowTime >= prevTime;
+
     if (!prev) {
-      map.set(key, { ...row });
+      map.set(key, {
+        ...row,
+        location: pickText(row.location, row.bin_location),
+        quantity: toNumOrNull(row.quantity),
+        repaired_qty: Number(row.repaired_qty || 0),
+      });
     } else {
+      const prevQty = toNumOrNull(prev.quantity);
+      const rowQty = toNumOrNull(row.quantity);
+      const sameSource = Boolean(prev.source && row.source && prev.source === row.source);
+
+      let mergedQty;
+      if (sameSource) {
+        mergedQty = (prevQty ?? 0) + (rowQty ?? 0);
+      } else if (prevQty !== null && prevQty > 0) {
+        mergedQty = prevQty;
+      } else if (rowQty !== null && rowQty > 0) {
+        mergedQty = rowQty;
+      } else {
+        mergedQty = prevQty ?? rowQty ?? null;
+      }
+
       map.set(key, {
         ...prev,
         id: prev.id ?? row.id,
-        substitution: prev.substitution || row.substitution || '',
-        description: prev.description || row.description || '',
-        manufacturer_code: prev.manufacturer_code || row.manufacturer_code || '',
-        location: prev.location || row.location || '',
-        quantity: prev.quantity ?? row.quantity ?? null,
-        repaired_qty: Math.max(Number(prev.repaired_qty || 0), Number(row.repaired_qty || 0)),
-        rfi_text: prev.rfi_text || row.rfi_text || '',
-        old_part_numbers: prev.old_part_numbers || row.old_part_numbers || '',
-        updated_at:
-          new Date(row.updated_at || row.last_updated || 0) > new Date(prev.updated_at || prev.last_updated || 0)
-            ? (row.updated_at || row.last_updated)
-            : (prev.updated_at || prev.last_updated),
+        source: prev.source || row.source || '',
+        substitution: pickText(prev.substitution, row.substitution),
+        description: pickText(prev.description, row.description),
+        manufacturer_code: pickText(prev.manufacturer_code, row.manufacturer_code),
+        location: pickText(prev.location, row.location),
+        quantity: mergedQty,
+        repaired_qty: sameSource
+          ? Number(prev.repaired_qty || 0) + Number(row.repaired_qty || 0)
+          : Math.max(Number(prev.repaired_qty || 0), Number(row.repaired_qty || 0)),
+        rfi_text: pickText(prev.rfi_text, row.rfi_text),
+        old_part_numbers: pickText(prev.old_part_numbers, row.old_part_numbers),
+        updated_at: rowIsNewer
+          ? (row.updated_at || row.last_updated || prev.updated_at || prev.last_updated)
+          : (prev.updated_at || prev.last_updated || row.updated_at || row.last_updated),
       });
     }
   }
