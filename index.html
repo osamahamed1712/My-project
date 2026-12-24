@@ -118,20 +118,59 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   const SUPABASE_ANON_KEY = 'sb_publishable_ue9crRve4RqIqIPIdfMWLg_ey3wQhW8';
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  async function loadStock() {
-    const { data, error } = await sb
-      .from('warehouse_stock')
-      .select('id, part_number, substitution, description, manufacturer_code, quantity, location, updated_at')
-      .order('id', { ascending: false });
+const normKey = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
 
-    if (error) {
-      console.error('Stock load error:', error);
-      window.__sbErr = (error.message || error.code || 'unknown');
-      try { return JSON.parse(localStorage.getItem('sb_stock_cache') || '[]'); } catch (e) { return []; }
+function dedupeParts(rows = []) {
+  const map = new Map();
+  for (const row of rows) {
+    const key = normKey(row.part_number);
+    if (!key) continue;
+    const prev = map.get(key);
+    if (!prev) {
+      map.set(key, { ...row });
+    } else {
+      map.set(key, {
+        ...prev,
+        id: prev.id ?? row.id,
+        substitution: prev.substitution || row.substitution || '',
+        description: prev.description || row.description || '',
+        manufacturer_code: prev.manufacturer_code || row.manufacturer_code || '',
+        location: prev.location || row.location || '',
+        quantity: prev.quantity ?? row.quantity ?? null,
+        repaired_qty: Math.max(Number(prev.repaired_qty || 0), Number(row.repaired_qty || 0)),
+        rfi_text: prev.rfi_text || row.rfi_text || '',
+        old_part_numbers: prev.old_part_numbers || row.old_part_numbers || '',
+        updated_at:
+          new Date(row.updated_at || row.last_updated || 0) > new Date(prev.updated_at || prev.last_updated || 0)
+            ? (row.updated_at || row.last_updated)
+            : (prev.updated_at || prev.last_updated),
+      });
     }
-    try { localStorage.setItem('sb_stock_cache', JSON.stringify(data || [])); } catch (e) {}
-    return data || [];
   }
+  return Array.from(map.values());
+}
+
+async function loadStock() {
+  const { data, error } = await sb
+    .from('v_parts_search')
+    .select('id, part_number, substitution, description, manufacturer_code, quantity, location, old_part_numbers, rfi_text, repaired_qty, last_updated')
+    .order('last_updated', { ascending: false, nullsFirst: false });
+
+  if (error) {
+    console.error('Stock load error:', error);
+    window.__sbErr = (error.message || error.code || 'unknown');
+    try { return dedupeParts(JSON.parse(localStorage.getItem('sb_stock_cache') || '[]')); } catch (e) { return []; }
+  }
+
+  const clean = dedupeParts((data || []).map((row, idx) => ({
+    ...row,
+    id: row.id ?? `v_${idx}_${normKey(row.part_number)}`,
+    updated_at: row.last_updated || null,
+  })));
+
+  try { localStorage.setItem('sb_stock_cache', JSON.stringify(clean)); } catch (e) {}
+  return clean;
+}
 
   async function loadOrders() {
     const { data, error } = await sb
