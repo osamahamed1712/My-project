@@ -344,11 +344,25 @@ const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const IS='width:100%;box-sizing:border-box;margin:4px 0 8px;padding:10px;font:16px Cairo,sans-serif;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)';
 let ISS=ld("sb_issues_cache",[]);
 const st=document.createElement("style");st.textContent=":root{--bg:#e8eef7;--acc:#1c4b8a;--accfg:#fff}.top{background:#1c4b8a;color:#fff;padding:10px 12px;border-radius:0 0 14px 14px}.top h1{color:#fff}#lang{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)}.dsp{margin-inline-start:auto;background:var(--acc);color:#fff;border:0;border-radius:8px;padding:6px 16px;font-weight:800}#qrow{display:flex;gap:8px;align-items:stretch;margin-top:10px}html[dir=ltr] #qrow{flex-direction:row-reverse}#qrow #q{flex:1;width:auto;min-width:0;margin-top:0}#dr_b{width:56px;flex:none;border-radius:10px;border:2px solid var(--acc);background:var(--acc);display:flex;align-items:center;justify-content:center;padding:0}html[dir=rtl] #dr_b svg{transform:scaleX(-1)}#dr_t{background:#1c4b8a!important;color:#fff!important;border:0!important;width:30px;height:64px;font-size:24px;font-weight:800;padding:0!important;box-shadow:0 2px 8px rgba(0,0,0,.35)}";document.head.appendChild(st);
-window.applyIssues=function(rows,sbRows){const base=Date.parse(D.date)||0,bl={},sub={};let mx=0;
-(sbRows||[]).forEach(x=>{if(x.updated_at)bl[String(x.part_number).trim()]=Date.parse(x.updated_at)});
-ISS.concat(ld("sb_issue_queue",[])).forEach(i=>{const p=String(i.part_number);const ts=Date.parse(i.issued_at)||0;if(ts>mx)mx=ts;if(ts>(bl[p]||base))sub[p]=(sub[p]||0)+Number(i.quantity)});
-if(mx>(Date.parse(window.__dateFull||"")||0)){window.__dateFull=new Date(mx).toISOString();date=window.__dateFull.slice(0,10)}
-return rows.map(r=>{if(!sub[r[0]])return r;r=r.slice();r[6]=r[6]-sub[r[0]];return r})};
+window.applyIssues = function (rows, sbRows) {
+  const k = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  const base = Date.parse(D.date) || 0, bl = {}, sub = {}; let mx = 0;
+  (sbRows || []).forEach(x => { if (x.updated_at) bl[k(x.part_number)] = Date.parse(x.updated_at); });
+  ISS.concat(ld("sb_issue_queue", [])).forEach(i => {
+    const p = k(i.part_number);
+    const ts = Date.parse(i.issued_at) || 0;
+    if (ts > mx) mx = ts;
+    if (ts > (bl[p] || base)) sub[p] = (sub[p] || 0) + Number(i.quantity);
+  });
+  if (mx > (Date.parse(window.__dateFull || "") || 0)) { window.__dateFull = new Date(mx).toISOString(); date = window.__dateFull.slice(0, 10); }
+  return rows.map(r => {
+    const p = k(r[0]);
+    if (!sub[p]) return r;
+    r = r.slice();
+    r[6] = Math.max(0, Number(r[6] || 0) - sub[p]);
+    return r;
+  });
+};
 window.syncIssues=async function(){if(!navigator.onLine)return;
 const Q=ld("sb_issue_queue",[]);
 if(Q.length){try{const x=await sb.from("warehouse_issues").upsert(Q,{onConflict:"client_id",ignoreDuplicates:true});if(!x.error){ISS=Q.concat(ISS);sv("sb_issue_queue",[])}}catch(e){}}
