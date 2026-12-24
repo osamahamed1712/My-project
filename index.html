@@ -350,12 +350,23 @@ document.querySelectorAll('.card').forEach(card => {
   const key = normKey(pnEl.textContent);
   const item = (window.__lastCleanStock || []).find(x => normKey(x.part_number) === key);
   const rfiQty = Number(item?.rfi_qty || 0);
-  if (rfiQty > 0) {
-    const badge = document.createElement('span');
-    badge.textContent = `RFI: ${rfiQty}`;
-    badge.style.cssText = 'margin-inline-start:6px;padding:2px 6px;border-radius:6px;font-size:12px;background:#e0f2fe;color:#0369a1;font-weight:700;';
-    pnEl.appendChild(badge);
-    card.dataset.rfiBadge = '1';
+  document.querySelectorAll('.card').forEach(card => {
+  if (card.dataset.rfiLine) return;
+  const pnEl = card.querySelector('.pn');
+  if (!pnEl) return;
+
+  const key = normKey(pnEl.textContent);
+  const item = (window.__lastCleanStock || []).find(x => normKey(x.part_number) === key);
+  const rfiText = (item?.rfi_text || '').trim();
+  const rfiQty = Number(item?.rfi_qty || 0);
+
+  if (rfiText || rfiQty > 0) {
+    const line = document.createElement('div');
+    line.className = 'rfi-line';
+    line.textContent = rfiText ? `RFI: ${rfiText}` : `RFI: ${rfiQty}`;
+    line.style.cssText = 'margin-top:6px;font-size:12px;color:#475569;text-align:start;';
+    card.appendChild(line);
+    card.dataset.rfiLine = '1';
   }
 });
     } catch (e) { console.error('renderWarehouse error:', e); }
