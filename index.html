@@ -341,31 +341,53 @@ async function doLogin(){const m=$("lg_m");m.textContent="";try{// يدمج صف
       window.__dateFull = newest || '';
       if (newest) date = newest.slice(0, 10);
       idx(); lbl(); run();
- try {
-  document.querySelectorAll('.card').forEach(card => {
-    card.querySelectorAll('.rfi-badge').forEach(el => el.remove());
-    if (card.dataset.rfiLine) return;
-
-    const pnEl = card.querySelector('.pn');
-    if (!pnEl) return;
-
-    const norm = s => String(s || '').replace(/\s+/g, '').toUpperCase();
-    const key = typeof normKey === 'function' ? normKey(pnEl.textContent) : norm(pnEl.textContent);
+function applyRfiLines() {
+  try {
+    const norm = s => String(s || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
     const list = Array.isArray(window.__lastCleanStock) ? window.__lastCleanStock : [];
-    const item = list.find(x => (typeof normKey === 'function' ? normKey(x.part_number) : norm(x.part_number)) === key);
+    if (!list.length) return;
 
-    const rfiText = String(item?.rfi_text || '').trim();
-    const rfiQty = Number(item?.rfi_qty || 0);
+    const map = new Map();
+    for (const x of list) {
+      const k = typeof normKey === 'function' ? normKey(x?.part_number) : norm(x?.part_number);
+      if (k && !map.has(k)) map.set(k, x);
+    }
 
-    if (rfiText || rfiQty > 0) {
+    document.querySelectorAll('.card').forEach(card => {
+      card.querySelectorAll('.rfi-badge, .rfi-line').forEach(el => el.remove());
+
+      const pnEl = card.querySelector('.pn');
+      if (!pnEl) return;
+
+      const key = typeof normKey === 'function' ? normKey(pnEl.textContent) : norm(pnEl.textContent);
+      const item = map.get(key);
+      if (!item) return;
+
+      const rfiText = String(item.rfi_text || '').trim();
+      const rfiQty = Number(item.rfi_qty || 0);
+      if (!rfiText && !(rfiQty > 0)) return;
+
       const line = document.createElement('div');
       line.className = 'rfi-line';
-      line.textContent = rfiText ? `RFI: ${rfiText}` : `RFI: ${rfiQty}`;
-      line.style.cssText = 'flex-basis:100%;margin-top:8px;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:12px;color:#475569;text-align:start;';
+      line.textContent = rfiQty > 0 ? `RFI: ${rfiText || 'Repaired'} × ${rfiQty}` : `RFI: ${rfiText}`;
+      line.style.cssText = 'flex-basis:100%;width:100%;margin-top:8px;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:12px;color:#475569;text-align:right;direction:rtl;';
       card.appendChild(line);
-      card.dataset.rfiLine = '1';
-    }
+    });
+  } catch (e) {
+    console.error('applyRfiLines error:', e);
+  }
+}
+
+if (!window.__rfiObserverAttached) {
+  window.__rfiObserverAttached = true;
+  let rfiTimer = null;
+  const obs = new MutationObserver(() => {
+    clearTimeout(rfiTimer);
+    rfiTimer = setTimeout(applyRfiLines, 60);
   });
+  obs.observe(document.body, { childList: true, subtree: true });
+}
+applyRfiLines();
 } catch (e) {
   console.error('rfiLine error:', e);
 }
