@@ -243,29 +243,7 @@ async function loadStock() {
     }
   }
 
-  // يدمج صفوف Supabase مع بيانات المخزن الأساسية ويعيد رسم الصفحة
-  let _baseStock = null;
-  window.renderWarehouse = function (sbStock) {
-    try {
-      if (!_baseStock) _baseStock = stock.slice();
-      window.__lastSb = sbStock;
-      const m = new Map(_baseStock.map(r => [String(r[0]), r]));
-      let newest = '';
-      (sbStock || []).slice().reverse().forEach(x => {
-        const pn = String(x.part_number || '').trim();
-        if (!pn) return;
-        const q = Number(x.quantity);
-        m.set(pn, [pn, x.substitution || '', x.description || '', x.manufacturer_code || '',
-                   x.location || '', 'PC', isNaN(q) ? 0 : q]);
-        if (x.updated_at && x.updated_at > newest) newest = x.updated_at;
-      });
-      stock = Array.from(m.values());
-      if (window.applyIssues) stock = window.applyIssues(stock, sbStock);
-      window.__dateFull = newest || '';
-      if (newest) date = newest.slice(0, 10);
-      idx(); lbl(); run();
-    } catch (e) { console.error('renderWarehouse error:', e); }
-  };
+ 
 
   document.addEventListener('DOMContentLoaded', () => { if (window.startAuth) window.startAuth(); });
 </script><script>
@@ -279,7 +257,67 @@ const st=document.createElement("style");st.textContent="#rq_p button.on{backgro
 function showLogin(){let e=$("lgn");if(!e){e=document.createElement("div");e.id="lgn";e.style.cssText="position:fixed;inset:0;z-index:10000;background-color:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px";
 e.innerHTML='<div class="card" style="width:100%;max-width:340px"><div style="text-align:center;margin-bottom:12px"><img src="'+((document.querySelector(".top img")||{}).src||"")+'" style="height:56px;border-radius:10px"><div style="font-size:26px;font-weight:800;color:var(--acc);margin-top:6px">'+(L=="ar"?"مخزن SIG":"SIG Store")+'</div><div class="note">'+t("li")+'</div></div><input id="lg_e" type="email" autocomplete="username" placeholder="'+t("em")+'" style="'+IS+'"><input id="lg_p" type="password" autocomplete="current-password" placeholder="'+t("pw")+'" style="'+IS+'"><button id="lg_b" style="width:100%">'+t("go")+'</button><div id="lg_m" style="color:var(--bad);margin-top:8px;font-size:14px"></div></div>';
 document.body.appendChild(e);try{$("lg_e").value=localStorage.getItem("last_email")||""}catch(x){}$("lg_b").onclick=doLogin;$("lg_p").addEventListener("keydown",x=>{if(x.key=="Enter")doLogin()})}}
-async function doLogin(){const m=$("lg_m");m.textContent="";try{const em=$("lg_e").value.trim(),pw=$("lg_p").value;const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error){m.textContent=t("bad");return}user=r.data.user;try{localStorage.setItem("last_email",em)}catch(x){}if(window.offerBio)window.offerBio(em,pw);await boot()}catch(e){m.textContent=t("net")}}
+async function doLogin(){const m=$("lg_m");m.textContent="";try{// يدمج صفوف Supabase مع بيانات المخزن الأساسية ويعيد رسم الصفحة
+  let _baseStock = null;
+  window.__partMeta = window.__partMeta || {};
+  const _k = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+
+  window.renderWarehouse = function (sbStock) {
+    try {
+      if (!_baseStock) _baseStock = stock.slice();
+      window.__lastSb = sbStock;
+      const m = new Map(_baseStock.map(r => [_k(r[0]), r]));
+      let newest = '';
+
+      (sbStock || []).slice().reverse().forEach(x => {
+        const pn = String(x.part_number || '').trim();
+        if (!pn) return;
+        const key = _k(pn);
+        const q = Number(x.quantity);
+        const rep = Number(x.repaired_qty || 0);
+
+        window.__partMeta[key] = {
+          repaired_qty: rep,
+          rfi_text: x.rfi_text || '',
+          old_part_numbers: x.old_part_numbers || ''
+        };
+
+        m.set(key, [
+          pn,
+          x.substitution || '',
+          x.description || '',
+          x.manufacturer_code || '',
+          x.location || '',
+          'PC',
+          isNaN(q) ? 0 : q
+        ]);
+
+        if (x.updated_at && x.updated_at > newest) newest = x.updated_at;
+      });
+
+      stock = Array.from(m.values());
+      if (window.applyIssues) stock = window.applyIssues(stock, sbStock);
+      window.__dateFull = newest || '';
+      if (newest) date = newest.slice(0, 10);
+      idx(); lbl(); run();
+
+      // إضافة شارة "مُصلّح" على الكروت الظاهرة بدون تعديل دالة الرسم الأصلية
+      document.querySelectorAll('.card').forEach(card => {
+        if (card.dataset.repBadge) return;
+        const pnEl = card.querySelector('.pn');
+        if (!pnEl) return;
+        const meta = window.__partMeta[_k(pnEl.textContent)];
+        if (meta && meta.repaired_qty > 0) {
+          card.dataset.repBadge = '1';
+          const row = card.querySelector('.row') || card;
+          const badge = document.createElement('span');
+          badge.className = 'note';
+          badge.textContent = (typeof L !== 'undefined' && L === 'en' ? 'Repaired: ' : 'مُصلّح: ') + meta.repaired_qty;
+          row.appendChild(badge);
+        }
+      });
+    } catch (e) { console.error('renderWarehouse error:', e); }
+  };const em=$("lg_e").value.trim(),pw=$("lg_p").value;const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error){m.textContent=t("bad");return}user=r.data.user;try{localStorage.setItem("last_email",em)}catch(x){}if(window.offerBio)window.offerBio(em,pw);await boot()}catch(e){m.textContent=t("net")}}
 async function boot(){document.documentElement.classList.remove("lock");const e=$("lgn");if(e)e.remove();if(window.mkDrawer)window.mkDrawer();
 await refreshWarehouseUI();if(!live)live=subscribeLiveUpdates(refreshWarehouseUI)}
 function cachedUser(){try{const j=JSON.parse(localStorage.getItem("sb-eazvepmjxbmfqnaacngy-auth-token")||"null");return j&&j.user||null}catch(e){return null}}
