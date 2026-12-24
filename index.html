@@ -347,7 +347,7 @@ async function boot(){document.documentElement.classList.remove("lock");const e=
 await refreshWarehouseUI();if(!live)live=subscribeLiveUpdates(refreshWarehouseUI)}
 function cachedUser(){try{const j=JSON.parse(localStorage.getItem("sb-eazvepmjxbmfqnaacngy-auth-token")||"null");return j&&j.user||null}catch(e){return null}}
 window.unlockApp=function(){const c=cachedUser();if(!c)return false;
-try{window.renderWarehouse(JSON.parse(localStorage.getItem("sb_stock_cache")||"[]"))}catch(e){}
+try{window.renderWarehouse(JSON.parse(localStorage.getItem("sb_stock_cache")||"[]")))}catch(e){}
 user=c;if(window.mkDrawer)window.mkDrawer();boot();
 if(navigator.onLine){(async()=>{try{const u=await sb.auth.getUser();if(u.error&&!(u.error.status===0||u.error.name==="AuthRetryableFetchError")){try{await sb.auth.signOut({scope:"local"})}catch(x){}location.reload()}}catch(e){}})()}
 return true};
