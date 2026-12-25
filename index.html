@@ -190,10 +190,17 @@ function dedupeParts(rows = []) {
 }
 
 async function loadStock() {
-  const { data, error } = await sb
-    .from('v_parts_search')
-   .select('id, part_number, substitution, description, manufacturer_code, quantity, location, old_part_numbers, rfi_text, rfi_qty, repaired_qty, last_updated')
-    .order('last_updated', { ascending: false, nullsFirst: false });
+  let data = [], error = null;
+  for (let from = 0; ; from += 1000) {
+    const r = await sb.from('v_parts_search')
+      .select('id, part_number, substitution, description, manufacturer_code, quantity, location, old_part_numbers, rfi_text, rfi_qty, repaired_qty, last_updated')
+      .order('last_updated', { ascending: false, nullsFirst: false })
+      .order('part_number', { ascending: true })
+      .range(from, from + 999);
+    if (r.error) { error = r.error; break; }
+    data = data.concat(r.data || []);
+    if ((r.data || []).length < 1000) break;
+  }
 
   if (error) {
     console.error('Stock load error:', error);
@@ -285,19 +292,7 @@ async function loadStock() {
 
  
 
-  document.addEventListener('DOMContentLoaded', () => { if (window.startAuth) window.startAuth(); });
-</script><script>
-(function(){
-let user=null,live=null,pri="Normal";
-const tx={ar:{li:"تسجيل الدخول",em:"البريد الإلكتروني",pw:"كلمة المرور",go:"دخول",bad:"بيانات الدخول غير صحيحة",net:"تحقق من الاتصال بالنت",out:"خروج",nf:"الصنف مش موجود؟ اطلبه",pn:"رقم الصنف",qt:"الكمية",pr:"الأولوية",Normal:"عادي",Urgent:"مستعجل",Breakdown:"عطل Breakdown",send:"إرسال الطلب",ok:"تم إرسال الطلب ✓",err:"تعذر الإرسال: ",need:"اكتب رقم الصنف"},
-en:{li:"Sign in",em:"Email",pw:"Password",go:"Sign in",bad:"Wrong email or password",net:"Check your connection",out:"Logout",nf:"Item not found? Request it",pn:"Part number",qt:"Quantity",pr:"Priority",Normal:"Normal",Urgent:"Urgent",Breakdown:"Breakdown",send:"Send request",ok:"Request sent ✓",err:"Failed: ",need:"Enter part number"}};
-const t=k=>(tx[L]||tx.ar)[k];
-const IS='width:100%;box-sizing:border-box;margin:4px 0 8px;padding:10px;font:16px Cairo,sans-serif;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)';
-const st=document.createElement("style");st.textContent="#rq_p button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}";document.head.appendChild(st);
-function showLogin(){let e=$("lgn");if(!e){e=document.createElement("div");e.id="lgn";e.style.cssText="position:fixed;inset:0;z-index:10000;background-color:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px";
-e.innerHTML='<div class="card" style="width:100%;max-width:340px"><div style="text-align:center;margin-bottom:12px"><img src="'+((document.querySelector(".top img")||{}).src||"")+'" style="height:56px;border-radius:10px"><div style="font-size:26px;font-weight:800;color:var(--acc);margin-top:6px">'+(L=="ar"?"مخزن SIG":"SIG Store")+'</div><div class="note">'+t("li")+'</div></div><input id="lg_e" type="email" autocomplete="username" placeholder="'+t("em")+'" style="'+IS+'"><input id="lg_p" type="password" autocomplete="current-password" placeholder="'+t("pw")+'" style="'+IS+'"><button id="lg_b" style="width:100%">'+t("go")+'</button><div id="lg_m" style="color:var(--bad);margin-top:8px;font-size:14px"></div></div>';
-document.body.appendChild(e);try{$("lg_e").value=localStorage.getItem("last_email")||""}catch(x){}$("lg_b").onclick=doLogin;$("lg_p").addEventListener("keydown",x=>{if(x.key=="Enter")doLogin()})}}
-async function doLogin(){const m=$("lg_m");m.textContent="";try{// يدمج صفوف Supabase مع بيانات المخزن الأساسية ويعيد رسم الصفحة
+// يدمج صفوف Supabase مع بيانات المخزن الأساسية ويعيد رسم الصفحة
   let _baseStock = null;
   window.__partMeta = window.__partMeta || {};
   const _k = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -323,15 +318,12 @@ async function doLogin(){const m=$("lg_m");m.textContent="";try{// يدمج صف
       old_part_numbers: x.old_part_numbers || ''
     };
 
-        m.set(key, [
-          pn,
-          x.substitution || '',
-          x.description || '',
-          x.manufacturer_code || '',
-          x.location || '',
-          'PC',
-          isNaN(q) ? 0 : q
-        ]);
+        const b0 = m.get(key);
+        if ((x.quantity === null || x.quantity === undefined) && b0) {
+          m.set(key, [b0[0], b0[1], b0[2] || x.description || '', b0[3], b0[4], b0[5], b0[6]]);
+        } else {
+          m.set(key, [pn, x.substitution || '', x.description || '', x.manufacturer_code || '', x.location || '', (b0 && b0[5]) || 'PC', isNaN(q) ? 0 : q]);
+        }
 
         if (x.updated_at && x.updated_at > newest) newest = x.updated_at;
       });
@@ -389,9 +381,22 @@ if (!window.__rfiObserverAttached) {
 }
  applyRfiLines();
   } catch (e) { console.error('renderWarehouse error:', e); }
-  };const em=$("lg_e").value.trim(),pw=$("lg_p").value;const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error){m.textContent=t("bad");return}user=r.data.user;try{localStorage.setItem("last_email",em)}catch(x){}if(window.offerBio)window.offerBio(em,pw);await boot()}catch(e){m.textContent=t("net")}}
+  };
+  document.addEventListener('DOMContentLoaded', () => { if (window.startAuth) window.startAuth(); });
+</script><script>
+(function(){
+let user=null,live=null,pri="Normal";
+const tx={ar:{li:"تسجيل الدخول",em:"البريد الإلكتروني",pw:"كلمة المرور",go:"دخول",bad:"بيانات الدخول غير صحيحة",net:"تحقق من الاتصال بالنت",out:"خروج",nf:"الصنف مش موجود؟ اطلبه",pn:"رقم الصنف",qt:"الكمية",pr:"الأولوية",Normal:"عادي",Urgent:"مستعجل",Breakdown:"عطل Breakdown",send:"إرسال الطلب",ok:"تم إرسال الطلب ✓",err:"تعذر الإرسال: ",need:"اكتب رقم الصنف"},
+en:{li:"Sign in",em:"Email",pw:"Password",go:"Sign in",bad:"Wrong email or password",net:"Check your connection",out:"Logout",nf:"Item not found? Request it",pn:"Part number",qt:"Quantity",pr:"Priority",Normal:"Normal",Urgent:"Urgent",Breakdown:"Breakdown",send:"Send request",ok:"Request sent ✓",err:"Failed: ",need:"Enter part number"}};
+const t=k=>(tx[L]||tx.ar)[k];
+const IS='width:100%;box-sizing:border-box;margin:4px 0 8px;padding:10px;font:16px Cairo,sans-serif;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)';
+const st=document.createElement("style");st.textContent="#rq_p button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc)}";document.head.appendChild(st);
+function showLogin(){let e=$("lgn");if(!e){e=document.createElement("div");e.id="lgn";e.style.cssText="position:fixed;inset:0;z-index:10000;background-color:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px";
+e.innerHTML='<div class="card" style="width:100%;max-width:340px"><div style="text-align:center;margin-bottom:12px"><img src="'+((document.querySelector(".top img")||{}).src||"")+'" style="height:56px;border-radius:10px"><div style="font-size:26px;font-weight:800;color:var(--acc);margin-top:6px">'+(L=="ar"?"مخزن SIG":"SIG Store")+'</div><div class="note">'+t("li")+'</div></div><input id="lg_e" type="email" autocomplete="username" placeholder="'+t("em")+'" style="'+IS+'"><input id="lg_p" type="password" autocomplete="current-password" placeholder="'+t("pw")+'" style="'+IS+'"><button id="lg_b" style="width:100%">'+t("go")+'</button><div id="lg_m" style="color:var(--bad);margin-top:8px;font-size:14px"></div></div>';
+document.body.appendChild(e);try{$("lg_e").value=localStorage.getItem("last_email")||""}catch(x){}$("lg_b").onclick=doLogin;$("lg_p").addEventListener("keydown",x=>{if(x.key=="Enter")doLogin()})}}
+async function doLogin(){const m=$("lg_m");m.textContent="";try{const em=$("lg_e").value.trim(),pw=$("lg_p").value;const r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error){m.textContent=t("bad");return}user=r.data.user;try{localStorage.setItem("last_email",em)}catch(x){}if(window.offerBio)window.offerBio(em,pw);await boot()}catch(e){m.textContent=t("net")}}
 async function boot(){document.documentElement.classList.remove("lock");const e=$("lgn");if(e)e.remove();if(window.mkDrawer)window.mkDrawer();
-await refreshWarehouseUI();if(!live)live=subscribeLiveUpdates(refreshWarehouseUI)}
+await refreshWarehouseUI();if(!live)live=subscribeLiveUpdates(refreshWarehouseUI);if(window.checkUpdate)window.checkUpdate()}
 function cachedUser(){try{const j=JSON.parse(localStorage.getItem("sb-eazvepmjxbmfqnaacngy-auth-token")||"null");return j&&j.user||null}catch(e){return null}}
 window.unlockApp=function(){const c=cachedUser();if(!c)return false;
 try{window.renderWarehouse(JSON.parse(localStorage.getItem("sb_stock_cache")||"[]"))}catch(e){}
@@ -454,7 +459,7 @@ sv("sb_issue_queue",Q);e.remove();renderWarehouse(window.__lastSb||[]);refreshWa
 $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.d;if(p)openD(p)});
 window.mkDrawer=function(){if($("drw"))return;const d=document.createElement("div");d.id="drw";let o=0;
 d.style.cssText="position:fixed;top:40%;left:0;z-index:8000;transform:translateX(-100%);transition:transform .2s";
-d.innerHTML='<div style="background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 0;padding:8px;display:flex;flex-direction:column;gap:8px"><button id="dr_o">'+w("خروج","Logout")+'</button><div style="font-size:11px;color:var(--mute);text-align:center">v9</div></div><button id="dr_t" style="position:absolute;left:100%;top:50%;transform:translateY(-50%);border-radius:0 10px 10px 0;padding:14px 6px">›</button>';
+d.innerHTML='<div style="background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 0;padding:8px;display:flex;flex-direction:column;gap:8px"><button id="dr_o">'+w("خروج","Logout")+'</button><div style="font-size:11px;color:var(--mute);text-align:center">v13</div></div><button id="dr_t" style="position:absolute;left:100%;top:50%;transform:translateY(-50%);border-radius:0 10px 10px 0;padding:14px 6px">›</button>';
 document.body.appendChild(d);const tg=()=>{o=!o;d.style.transform=o?"none":"translateX(-100%)";$("dr_t").textContent=o?"‹":"›"};
 $("dr_t").onclick=tg;
 const bb=document.createElement("button");bb.id="dr_b";bb.setAttribute("aria-label","Back");bb.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="#fff"/></svg>';const q0=$("q"),row=document.createElement("div");row.id="qrow";q0.parentNode.insertBefore(row,q0);row.appendChild(bb);row.appendChild(q0);bb.onclick=()=>{const m=$("dsp_m");if(m)m.remove();$("q").value="";run();window.scrollTo(0,0);if(o)tg()};
@@ -492,14 +497,15 @@ new MutationObserver(()=>{const l=$("lgn");if(l&&!$("lg_bio")&&ls("bio_on")==="1
 const FORM="https://app.smartsheet.com/b/form/4229c47133d04c4aa243f692b3c9aacf",ar=()=>L=="ar",w=(a,e)=>ar()?a:e;
 const IS='width:100%;box-sizing:border-box;margin:4px 0 8px;padding:10px;font:16px Cairo,sans-serif;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)';
 const st=document.createElement("style");st.textContent=".dsp+.nw{margin-inline-start:8px}.nw{background:#fff!important;color:var(--acc)!important;border:2px solid var(--acc)!important}";document.head.appendChild(st);
-function openN(pn){const r=by[pn];if(!r)return;let e=$("nw_m");if(e)e.remove();
+function openN(pn){const r=by[pn]||[pn,"",""];let e=$("nw_m");if(e)e.remove();
 e=document.createElement("div");e.id="nw_m";e.style.cssText="position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center";
-e.innerHTML='<div class="card" style="width:100%;max-width:520px;border-radius:16px 16px 0 0;margin:0"><div class="sec" style="font-weight:800">'+w("طلب جديد من Smartsheet","New Smartsheet order")+'</div><div class="pn">'+esc(pn)+'</div><div class="desc">'+esc(r[2])+'</div><input id="n_q" type="number" min="1" value="1" placeholder="'+w("الكمية","Qty")+'" style="'+IS+'"><textarea id="n_p" rows="2" placeholder="'+w("وصف المشكلة (اختياري)","Problem description (optional)")+'" style="'+IS+'"></textarea><input id="n_s" placeholder="'+w("المحطة Station (اختياري)","Station (optional)")+'" style="'+IS+'"><div class="note" style="margin-bottom:8px">'+w("هيفتح فورم Smartsheet والبيانات متعبية، كمّل باقي الخانات واضغط Submit.","Smartsheet form opens prefilled. Complete it and press Submit.")+'</div><div style="display:flex;gap:8px"><button id="n_go" style="flex:2">'+w("فتح الفورم","Open form")+'</button><button id="n_x" style="flex:1">'+w("إلغاء","Cancel")+'</button></div></div>';
+e.innerHTML='<div class="card" style="width:100%;max-width:520px;border-radius:16px 16px 0 0;margin:0"><div class="sec" style="font-weight:800">'+w("طلب جديد من Smartsheet","New Smartsheet order")+'</div><input id="n_pn" value="'+esc(pn)+'" placeholder="Part No." style="'+IS+'"><input id="n_d" value="'+esc(r[2])+'" placeholder="Part Description" style="'+IS+'"><input id="n_q" type="number" min="1" value="1" placeholder="'+w("الكمية","Qty")+'" style="'+IS+'"><textarea id="n_p" rows="2" placeholder="'+w("وصف المشكلة (اختياري)","Problem description (optional)")+'" style="'+IS+'"></textarea><input id="n_s" placeholder="'+w("المحطة Station (اختياري)","Station (optional)")+'" style="'+IS+'"><div class="note" style="margin-bottom:8px">'+w("هيفتح فورم Smartsheet والبيانات متعبية، كمّل باقي الخانات واضغط Submit.","Smartsheet form opens prefilled. Complete it and press Submit.")+'</div><div style="display:flex;gap:8px"><button id="n_go" style="flex:2">'+w("فتح الفورم","Open form")+'</button><button id="n_x" style="flex:1">'+w("إلغاء","Cancel")+'</button></div></div>';
 document.body.appendChild(e);$("n_x").onclick=()=>e.remove();
-$("n_go").onclick=()=>{const q=[["Part No.",pn],["Part Description",r[2]],["Qty",Number($("n_q").value)||1]],pr=$("n_p").value.trim(),sn=$("n_s").value.trim();
+$("n_go").onclick=()=>{const q=[["Part No.",$("n_pn").value.trim()],["Part Description",$("n_d").value.trim()],["Qty",Number($("n_q").value)||1]].filter(x=>x[1]!==""),pr=$("n_p").value.trim(),sn=$("n_s").value.trim();
 if(pr)q.push(["Problem Description",pr]);if(sn)q.push(["Station",sn]);
 const u=FORM+"?"+q.map(x=>encodeURIComponent(x[0])+"="+encodeURIComponent(x[1])).join("&");e.remove();window.location.href=u}}
 $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n;if(p)openN(p)});
+window.openN=openN;
 })();
 (function(){
   const inp = document.querySelector('input[type="search"], input[type="text"], #q');
@@ -539,5 +545,16 @@ $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.n
 })();
 </script>
 <style>#rq.card{display:none!important}</style>
+<script>
+(function(){
+const APP_VER=13,ar=()=>L=="ar";let shown=false;
+function bar(r){if(shown||$("upd_b"))return;shown=true;const d=document.createElement("div");d.id="upd_b";
+d.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:7000;background:#1c4b8a;color:#fff;padding:12px;display:flex;gap:8px;align-items:center;font-size:15px";
+d.innerHTML='<div style="flex:1">'+(ar()?"تحديث جديد متاح: ":"Update available: ")+(r.version_name||r.version_code)+(r.notes?" — "+String(r.notes).replace(/</g,"&lt;"):"")+'</div><button id="upd_go" style="background:#fff;color:#1c4b8a;border:0;border-radius:8px;padding:8px 14px;font-weight:800">'+(ar()?"تحميل":"Download")+'</button><button id="upd_x" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 12px">'+(ar()?"لاحقًا":"Later")+'</button>';
+document.body.appendChild(d);$("upd_x").onclick=()=>d.remove();
+$("upd_go").onclick=async()=>{try{const x=await sb.storage.from("apk").createSignedUrl(r.apk_path,600);if(x.error||!x.data){$("upd_go").textContent=ar()?"تعذر التحميل":"Failed";return}window.location.href=x.data.signedUrl}catch(e){$("upd_go").textContent=ar()?"تعذر التحميل":"Failed"}}}
+window.checkUpdate=async function(){if(!navigator.onLine)return;try{const x=await sb.from("app_release").select("*").order("version_code",{ascending:false}).limit(1);const r=x.data&&x.data[0];if(r&&r.version_code>APP_VER)bar(r)}catch(e){}};
+})();
+</script>
 </body>
 </html>
