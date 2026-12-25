@@ -360,11 +360,17 @@ function applyRfiLines() {
       const rfiQty = Number(item.rfi_qty || 0);
       if (!rfiText && !(rfiQty > 0)) return;
 
-      const line = document.createElement('div');
-      line.className = 'rfi-line';
-      line.textContent = rfiText ? `RFI: ${rfiText}` : `RFI: Repaired × ${rfiQty}`;
-      line.style.cssText = 'flex-basis:100%;width:100%;margin-top:8px;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:12px;color:#475569;text-align:right;direction:rtl;';
-      card.appendChild(line);
+     const text = rfiText ? `RFI: ${rfiText}` : `RFI: Repaired × ${rfiQty}`;
+const existing = Array.from(card.querySelectorAll('.rfi-line')).some(
+  (el) => el.textContent.trim() === text.trim()
+);
+if (existing) return;
+
+const line = document.createElement('div');
+line.className = 'rfi-line';
+line.textContent = text;
+line.style.cssText = 'flex-basis:100%;width:100%;margin-top:8px;padding-top:6px;border-top:1px dashed #e2e8f0;font-size:12px;color:#475569;text-align:right;direction:rtl;';
+card.appendChild(line);
     });
   } catch (e) {
     console.error('applyRfiLines error:', e);
