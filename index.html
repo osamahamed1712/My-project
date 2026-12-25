@@ -387,12 +387,19 @@ dedupeRfiLines();
   };
   document.addEventListener('DOMContentLoaded', () => { if (window.startAuth) window.startAuth(); });
   function dedupeRfiLines() {
+  const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
   document.querySelectorAll('.card').forEach((card) => {
     const seen = new Set();
+
+    card.querySelectorAll('.sec').forEach((sec) => {
+      const txt = norm(sec.textContent);
+      if (/^RFI:/i.test(txt)) seen.add(txt);
+    });
+
     card.querySelectorAll('.rfi-line').forEach((el) => {
-      const key = el.textContent.replace(/\s+/g, ' ').trim();
-      if (seen.has(key)) el.remove();
-      else seen.add(key);
+      const txt = norm(el.textContent);
+      if (seen.has(txt)) el.remove();
+      else seen.add(txt);
     });
   });
 }
