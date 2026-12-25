@@ -384,6 +384,17 @@ if (!window.__rfiObserverAttached) {
   } catch (e) { console.error('renderWarehouse error:', e); }
   };
   document.addEventListener('DOMContentLoaded', () => { if (window.startAuth) window.startAuth(); });
+  function dedupeRfiLines() {
+  document.querySelectorAll('.card').forEach((card) => {
+    const seen = new Set();
+    card.querySelectorAll('.rfi-line').forEach((el) => {
+      const key = el.textContent.replace(/\s+/g, ' ').trim();
+      if (seen.has(key)) el.remove();
+      else seen.add(key);
+    });
+  });
+}
+setTimeout(dedupeRfiLines, 120);
 </script><script>
 (function(){
 let user=null,live=null,pri="Normal";
