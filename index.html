@@ -376,11 +376,13 @@ if (!window.__rfiObserverAttached) {
   let rfiTimer = null;
   const obs = new MutationObserver(() => {
     clearTimeout(rfiTimer);
-    rfiTimer = setTimeout(applyRfiLines, 60);
+  rfiTimer = setTimeout(() => { applyRfiLines(); dedupeRfiLines(); }, 60);
   });
   obs.observe(document.body, { childList: true, subtree: true });
 }
  applyRfiLines();
+ applyRfiLines();
+dedupeRfiLines();
   } catch (e) { console.error('renderWarehouse error:', e); }
   };
   document.addEventListener('DOMContentLoaded', () => { if (window.startAuth) window.startAuth(); });
@@ -394,7 +396,6 @@ if (!window.__rfiObserverAttached) {
     });
   });
 }
-setTimeout(dedupeRfiLines, 120);
 </script><script>
 (function(){
 let user=null,live=null,pri="Normal";
