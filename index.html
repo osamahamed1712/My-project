@@ -301,7 +301,8 @@ async function loadStock() {
     try {
       if (!_baseStock) _baseStock = stock.slice();
       window.__lastSb = sbStock;
-      const m = new Map(_baseStock.map(r => [_k(r[0]), r]));
+      const cloudFull = (sbStock || []).filter(x => x.quantity !== null && x.quantity !== undefined).length > 1000;
+      const m = new Map((cloudFull ? [] : _baseStock).map(r => [_k(r[0]), r]));
       let newest = '';
 
       (sbStock || []).slice().reverse().forEach(x => {
@@ -459,7 +460,7 @@ sv("sb_issue_queue",Q);e.remove();renderWarehouse(window.__lastSb||[]);refreshWa
 $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.d;if(p)openD(p)});
 window.mkDrawer=function(){if($("drw"))return;const d=document.createElement("div");d.id="drw";let o=0;
 d.style.cssText="position:fixed;top:40%;left:0;z-index:8000;transform:translateX(-100%);transition:transform .2s";
-d.innerHTML='<div style="background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 0;padding:8px;display:flex;flex-direction:column;gap:8px"><button id="dr_o">'+w("خروج","Logout")+'</button><div style="font-size:11px;color:var(--mute);text-align:center">v13</div></div><button id="dr_t" style="position:absolute;left:100%;top:50%;transform:translateY(-50%);border-radius:0 10px 10px 0;padding:14px 6px">›</button>';
+d.innerHTML='<div style="background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 0;padding:8px;display:flex;flex-direction:column;gap:8px"><button id="dr_o">'+w("خروج","Logout")+'</button><div style="font-size:11px;color:var(--mute);text-align:center">v14</div></div><button id="dr_t" style="position:absolute;left:100%;top:50%;transform:translateY(-50%);border-radius:0 10px 10px 0;padding:14px 6px">›</button>';
 document.body.appendChild(d);const tg=()=>{o=!o;d.style.transform=o?"none":"translateX(-100%)";$("dr_t").textContent=o?"‹":"›"};
 $("dr_t").onclick=tg;
 const bb=document.createElement("button");bb.id="dr_b";bb.setAttribute("aria-label","Back");bb.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="#fff"/></svg>';const q0=$("q"),row=document.createElement("div");row.id="qrow";q0.parentNode.insertBefore(row,q0);row.appendChild(bb);row.appendChild(q0);bb.onclick=()=>{const m=$("dsp_m");if(m)m.remove();$("q").value="";run();window.scrollTo(0,0);if(o)tg()};
@@ -547,7 +548,7 @@ window.openN=openN;
 <style>#rq.card{display:none!important}</style>
 <script>
 (function(){
-const APP_VER=13,ar=()=>L=="ar";let shown=false;
+const APP_VER=14,ar=()=>L=="ar";let shown=false;
 function bar(r){if(shown||$("upd_b"))return;shown=true;const d=document.createElement("div");d.id="upd_b";
 d.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:7000;background:#1c4b8a;color:#fff;padding:12px;display:flex;gap:8px;align-items:center;font-size:15px";
 d.innerHTML='<div style="flex:1">'+(ar()?"تحديث جديد متاح: ":"Update available: ")+(r.version_name||r.version_code)+(r.notes?" — "+String(r.notes).replace(/</g,"&lt;"):"")+'</div><button id="upd_go" style="background:#fff;color:#1c4b8a;border:0;border-radius:8px;padding:8px 14px;font-weight:800">'+(ar()?"تحميل":"Download")+'</button><button id="upd_x" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 12px">'+(ar()?"لاحقًا":"Later")+'</button>';
