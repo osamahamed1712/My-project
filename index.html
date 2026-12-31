@@ -51,18 +51,23 @@ main{padding:12px 14px 40px;max-width:760px;margin:auto}
 <script type="application/json" id="data">{"stock":[],"conv":[],"rfi":[],"rep":[],"date":"2026-12-01"}</script>
 <script>
 const D=JSON.parse(document.getElementById("data").textContent);
-const S={ar:{t:"مخزن قطع الغيار",ph:"رقم الصنف أو الوصف أو رقم Meurer",upd:"تحديث المخزن",items:"صنف",upat:"آخر تحديث",bin:"اللوكيشن",nobin:"بدون لوكيشن",stock:"الكمية",alt:"بديل",old:"رقم قديم",neu:"اتحوّل إلى",mpn:"رقم الشركة",rfi:"RFI",rep:"Repaired",none:"مفيش نتائج. جرّب رقم أقصر أو كلمة من الوصف.",start:"اكتب رقم الصنف أو اسمه للبحث.",conv:"التحويل",nostock:"مش موجود في المخزن",ok:"اتحدّث المخزن على الجهاز ده بس: ",shr:"اتحدّث المخزن للكل: ",bad:"الملف مش مفهوم. لازم CSV فيه عمودي Material وStock.",copied:"اتنسخ",reset:"رجوع للملف الأصلي",more:"أول 60 نتيجة. اكتب أكتر لتضييق البحث.",lang:"English"},en:{t:"Spare parts stock",ph:"Part number, description or Meurer number",upd:"Update stock",items:"items",upat:"Updated",bin:"Bin",nobin:"No bin",stock:"Qty",alt:"Substitute",old:"Old number",neu:"Converted to",mpn:"Maker no.",rfi:"RFI",rep:"Repaired",none:"No results. Try a shorter number or a word from the description.",start:"Type a part number or name to search.",conv:"Conversion",nostock:"Not in stock list",ok:"Stock updated on this device only: ",shr:"Stock updated for everyone: ",bad:"Unreadable file. Use a CSV with Material and Stock columns.",copied:"Copied",reset:"Back to original file",more:"First 60 results. Type more to narrow down.",lang:"العربية"}};
+const S={ar:{t:"مخزن قطع الغيار",ph:"رقم الصنف أو الوصف أو رقم المورد/المصنع",upd:"تحديث المخزن",items:"صنف",upat:"آخر تحديث",bin:"اللوكيشن",nobin:"بدون لوكيشن",stock:"الكمية",alt:"بديل",old:"رقم قديم",neu:"اتحوّل إلى",mpn:"رقم الشركة",rfi:"RFI",rep:"Repaired",none:"مفيش نتائج. جرّب رقم أقصر أو كلمة من الوصف.",start:"اكتب رقم الصنف أو اسمه للبحث.",conv:"التحويل",nostock:"مش موجود في المخزن",ok:"اتحدّث المخزن على الجهاز ده بس: ",shr:"اتحدّث المخزن للكل: ",bad:"الملف مش مفهوم. لازم CSV فيه عمودي Material وStock.",copied:"اتنسخ",reset:"رجوع للملف الأصلي",more:"أول 60 نتيجة. اكتب أكتر لتضييق البحث.",more20:"فيه أرقام تانية مش موجودة في المخزن. اكتب أكتر لتضييق البحث.",lang:"English"},en:{t:"Spare parts stock",ph:"Part number, description or supplier/maker number",upd:"Update stock",items:"items",upat:"Updated",bin:"Bin",nobin:"No bin",stock:"Qty",alt:"Substitute",old:"Old number",neu:"Converted to",mpn:"Maker no.",rfi:"RFI",rep:"Repaired",none:"No results. Try a shorter number or a word from the description.",start:"Type a part number or name to search.",conv:"Conversion",nostock:"Not in stock list",ok:"Stock updated on this device only: ",shr:"Stock updated for everyone: ",bad:"Unreadable file. Use a CSV with Material and Stock columns.",copied:"Copied",reset:"Back to original file",more:"First 60 results. Type more to narrow down.",more20:"More numbers not in stock. Type more to narrow down.",lang:"العربية"}};
 let L=localStorage.getItem?(()=>{try{return localStorage.getItem("lang")||"ar"}catch(e){return"ar"}})():"ar";
 let stock=D.stock,date=D.date;
 try{const s=JSON.parse(localStorage.getItem("stock_v1")||"null");if(s&&s.rows&&s.rows.length&&s.date>D.date){stock=s.rows;date=s.date}}catch(e){}
 const $=i=>document.getElementById(i),T=k=>S[L][k];
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let by,o2n,n2o,rfi,rep;
+// أرقام المورد/المصنع من جدول part_ds_crossref: [رقم الصنف, رقم المصنع, رقم المصنع بدون فواصل]
+let XR=[],xrBy={};
+const mk=v=>String(v==null?"":v).toUpperCase().replace(/[^A-Z0-9]/g,"");
+function setXref(rows){XR=(rows||[]).filter(x=>x&&x[0]&&x[1]).map(x=>[String(x[0]).trim(),String(x[1]).trim(),mk(x[1])]);xrBy={};XR.forEach(x=>(xrBy[x[0]]=xrBy[x[0]]||[]).push(x[1]))}
 function idx(){by={};stock.forEach(r=>by[r[0]]=r);o2n={};n2o={};D.conv.forEach(c=>{(o2n[c[0]]=o2n[c[0]]||[]).push(c[2]);(n2o[c[2]]=n2o[c[2]]||[]).push(c[0])});rfi={};D.rfi.forEach(r=>(rfi[r[0]]=rfi[r[0]]||[]).push(r));rep={};D.rep.forEach(r=>(rep[r[0]]=rep[r[0]]||[]).push(r))}
 function lbl(){document.documentElement.lang=L;document.documentElement.dir=L=="ar"?"rtl":"ltr";$("t").textContent=T("t");document.title=T("t");$("q").placeholder=T("ph");$("lang").textContent=T("lang");$("m").textContent=window.__ready?(stock.length+" "+T("items")+" · "+T("upat")+": "+(window.fmtDate?window.fmtDate(date):date)):""}
 function card(r,q){const m=r[0],b=r[4],n=r[6],ex=[];
 let h='<div class="card"><span class="pn" data-c="'+esc(m)+'">'+esc(m)+'</span><div class="desc">'+esc(r[2])+'</div><div class="row"><span>'+T("bin")+':</span><span class="bin">'+esc(b||T("nobin"))+'</span><span class="tag '+(n>0?"ok":"zero")+'">'+T("stock")+": "+n+" "+esc(r[5])+'</span>'+(n>0?'<button class="dsp" data-d="'+esc(m)+'">'+(L=="ar"?"صرف":"Issue")+'</button>':'')+'<button class="dsp nw" data-n="'+esc(m)+'">'+(L=="ar"?"طلب جديد":"New order")+'</button></div>';
 if(r[3])h+='<div class="row"><span>'+T("mpn")+':</span><span dir="ltr">'+esc(r[3])+'</span></div>';
+(xrBy[m]||[]).filter(x=>mk(x)!==mk(r[3])).forEach(x=>h+='<div class="row"><span>'+T("mpn")+':</span><span dir="ltr">'+esc(x)+'</span></div>');
 if(r[1])h+='<div class="row"><span>'+T("alt")+':</span><span class="lnk" data-s="'+esc(r[1])+'">'+esc(r[1])+'</span></div>';
 (n2o[m]||[]).forEach(o=>h+='<div class="row"><span class="note">'+T("old")+'</span><span class="lnk" data-s="'+o+'">'+o+'</span></div>');
 (o2n[m]||[]).forEach(x=>h+='<div class="row"><span class="note">'+T("neu")+'</span><span class="lnk" data-s="'+x+'">'+x+'</span></div>');
@@ -74,8 +79,25 @@ const tk=q.split(/\s+/),seen={},out=[],ok=h=>tk.every(t=>h.includes(t));
 stock.forEach(r=>{if(ok((r[0]+" "+r[2]+" "+r[3]+" "+r[1]).toLowerCase())){seen[r[0]]=1;out.push(r)}});
 let cv="";
 if(/\d{5,}/.test(q)){D.conv.forEach(c=>{if(ok((c[0]+" "+c[1]+" "+c[2]+" "+c[3]).toLowerCase())){[c[2],c[0]].forEach(k=>{if(by[k]&&!seen[k]){seen[k]=1;out.push(by[k])}});if(!by[c[2]]&&!by[c[0]])cv+='<div class="card conv"><div class="sec">'+T("conv")+'</div><span class="lnk" data-s="'+c[0]+'">'+c[0]+'</span> ← <span class="lnk" data-s="'+c[2]+'">'+c[2]+'</span><div class="desc">'+esc(c[3]||c[1])+'</div><span class="note">'+T("nostock")+"</span></div>"}})}
-let h = cv + out.slice(0, 60).map(r => card(r, q)).join("");
+// البحث برقم المورد/المصنع: يتجاهل الشرط والمسافات و/ ، والمطابق تمامًا يظهر أولًا
+const mq = mk(q);
+if (mq.length >= 4 && /\d/.test(mq)) {
+  const exact = new Set(), miss = {};
+  stock.forEach(r => { const c = mk(r[3]); if (c && c.includes(mq)) { if (!seen[r[0]]) { seen[r[0]] = 1; out.push(r); } if (c === mq) exact.add(r[0]); } });
+  XR.forEach(x => {
+    if (!x[2].includes(mq)) return;
+    const hits = [x[0]].concat(o2n[x[0]] || []).filter(k => by[k]);
+    hits.forEach(k => { if (!seen[k]) { seen[k] = 1; out.push(by[k]); } if (x[2] === mq) exact.add(k); });
+    if (!hits.length && !miss[x[0]]) miss[x[0]] = x;
+  });
+  if (exact.size) out.sort((a, b) => exact.has(b[0]) - exact.has(a[0]));
+  const ms = Object.values(miss).sort((a, b) => (b[2] === mq) - (a[2] === mq));
+  cv += ms.slice(0, 20).map(x => '<div class="card conv"><span class="pn" data-c="' + esc(x[0]) + '">' + esc(x[0]) + '</span><div class="row"><span>' + T("mpn") + ':</span><span dir="ltr">' + esc(x[1]) + '</span></div><span class="note">' + T("nostock") + '</span></div>').join("");
+  if (ms.length > 20) cv += '<div class="empty">' + T("more20") + '</div>';
+}
+let h = (out.length ? "" : cv) + out.slice(0, 60).map(r => card(r, q)).join("");
 if (out.length > 60) h += '<div class="empty">' + T("more") + "</div>";
+if (out.length) h += cv;
 
 const rawQ = $("q").value.trim();
 const hasForm = typeof reqForm === "function";
@@ -222,6 +244,28 @@ async function loadStock() {
   return clean;
 }
 
+// يحمّل أرقام المورد/المصنع مرة كل ساعة على الأكثر، ويحتفظ بنسخة للعمل بدون نت
+let _xrAt = 0, _xrBusy = false;
+async function loadXref() {
+  if (_xrBusy || (_xrAt && Date.now() - _xrAt < 3600000)) return;
+  _xrBusy = true;
+  try {
+    if (!XR.length) { const c = await idbGet('xref'); if (c && c.length) { setXref(c); run(); } }
+    if (!navigator.onLine) return;
+    const page = (f) => sb.from('part_ds_crossref').select('part_number, manufacturer', { count: 'exact' })
+      .order('part_number').order('manufacturer').range(f, f + 999);
+    const first = await page(0);
+    if (first.error) throw first.error;
+    let rows = first.data || [];
+    const jobs = []; for (let f = 1000; f < (first.count || 0); f += 1000) jobs.push(page(f));
+    for (const r of await Promise.all(jobs)) { if (r.error) throw r.error; rows = rows.concat(r.data || []); }
+    if (!rows.length) return;
+    const list = rows.map(r => [r.part_number, r.manufacturer]);
+    setXref(list); idbSet('xref', list); _xrAt = Date.now(); run();
+  } catch (e) { console.error('Xref load error:', e); }
+  finally { _xrBusy = false; }
+}
+
 async function loadOrders() {
     const { data, error } = await sb
       .from('warehouse_orders')
@@ -285,6 +329,7 @@ async function loadOrders() {
   }
 
   async function refreshWarehouseUI() {
+    loadXref();
     
     const [stock, orders] = await Promise.all([loadStock(), loadOrders(), window.syncIssues ? window.syncIssues() : null]);
     if (window.__sbErr && navigator.onLine) sbStatus('Supabase: ' + window.__sbErr);
