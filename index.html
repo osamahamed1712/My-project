@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>try{window.localStorage.getItem("x")}catch(e){(function(){const m={};Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]}}})})()}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>مخزن قطع الغيار</title>
 <meta name="claude:search" content="Spare parts warehouse lookup tool in Arabic with English toggle. Search by part number, description or manufacturer number to see storage bin and stock, old-to-new number conversion, RFI boxes and repaired items. Stock file can be updated by uploading a CSV. Looks like an inventory finder.">
@@ -51,7 +52,7 @@ main{padding:12px 14px 40px;max-width:760px;margin:auto}
 <script type="application/json" id="data">{"stock":[],"conv":[],"rfi":[],"rep":[],"date":"2026-12-01"}</script>
 <script>
 const D=JSON.parse(document.getElementById("data").textContent);
-const S={ar:{t:"مخزن قطع الغيار",ph:"رقم الصنف أو الوصف أو رقم المورد/المصنع",upd:"تحديث المخزن",items:"صنف",upat:"آخر تحديث",bin:"اللوكيشن",nobin:"بدون لوكيشن",stock:"الكمية",alt:"بديل",old:"رقم قديم",neu:"اتحوّل إلى",mpn:"رقم الشركة",rfi:"RFI",rep:"Repaired",none:"مفيش نتائج. جرّب رقم أقصر أو كلمة من الوصف.",start:"اكتب رقم الصنف أو اسمه للبحث.",conv:"التحويل",nostock:"مش موجود في المخزن",ok:"اتحدّث المخزن على الجهاز ده بس: ",shr:"اتحدّث المخزن للكل: ",bad:"الملف مش مفهوم. لازم CSV فيه عمودي Material وStock.",copied:"اتنسخ",reset:"رجوع للملف الأصلي",more:"أول 60 نتيجة. اكتب أكتر لتضييق البحث.",more20:"فيه أرقام تانية مش موجودة في المخزن. اكتب أكتر لتضييق البحث.",lang:"English"},en:{t:"Spare parts stock",ph:"Part number, description or supplier/maker number",upd:"Update stock",items:"items",upat:"Updated",bin:"Bin",nobin:"No bin",stock:"Qty",alt:"Substitute",old:"Old number",neu:"Converted to",mpn:"Maker no.",rfi:"RFI",rep:"Repaired",none:"No results. Try a shorter number or a word from the description.",start:"Type a part number or name to search.",conv:"Conversion",nostock:"Not in stock list",ok:"Stock updated on this device only: ",shr:"Stock updated for everyone: ",bad:"Unreadable file. Use a CSV with Material and Stock columns.",copied:"Copied",reset:"Back to original file",more:"First 60 results. Type more to narrow down.",more20:"More numbers not in stock. Type more to narrow down.",lang:"العربية"}};
+const S={ar:{t:"مخزن قطع الغيار",ph:"رقم الصنف أو الوصف أو Geyssel / Order No",upd:"تحديث المخزن",items:"صنف",upat:"آخر تحديث",bin:"اللوكيشن",nobin:"بدون لوكيشن",stock:"الكمية",alt:"بديل",old:"رقم قديم",neu:"اتحوّل إلى",mpn:"رقم الشركة",rfi:"RFI",rep:"Repaired",none:"مفيش نتائج. جرّب رقم أقصر أو كلمة من الوصف.",start:"اكتب رقم الصنف أو اسمه للبحث.",conv:"التحويل",nostock:"مش موجود في المخزن",ok:"اتحدّث المخزن على الجهاز ده بس: ",shr:"اتحدّث المخزن للكل: ",bad:"الملف مش مفهوم. لازم CSV فيه عمودي Material وStock.",copied:"اتنسخ",reset:"رجوع للملف الأصلي",more:"أول 60 نتيجة. اكتب أكتر لتضييق البحث.",more20:"فيه أرقام تانية مش موجودة في المخزن. اكتب أكتر لتضييق البحث.",lang:"English"},en:{t:"Spare parts stock",ph:"Part no., description, Geyssel / Order No",upd:"Update stock",items:"items",upat:"Updated",bin:"Bin",nobin:"No bin",stock:"Qty",alt:"Substitute",old:"Old number",neu:"Converted to",mpn:"Maker no.",rfi:"RFI",rep:"Repaired",none:"No results. Try a shorter number or a word from the description.",start:"Type a part number or name to search.",conv:"Conversion",nostock:"Not in stock list",ok:"Stock updated on this device only: ",shr:"Stock updated for everyone: ",bad:"Unreadable file. Use a CSV with Material and Stock columns.",copied:"Copied",reset:"Back to original file",more:"First 60 results. Type more to narrow down.",more20:"More numbers not in stock. Type more to narrow down.",lang:"العربية"}};
 let L=localStorage.getItem?(()=>{try{return localStorage.getItem("lang")||"ar"}catch(e){return"ar"}})():"ar";
 let stock=D.stock,date=D.date;
 try{const s=JSON.parse(localStorage.getItem("stock_v1")||"null");if(s&&s.rows&&s.rows.length&&s.date>D.date){stock=s.rows;date=s.date}}catch(e){}
@@ -60,8 +61,10 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 let by,o2n,n2o,rfi,rep;
 // أرقام المورد/المصنع من جدول part_ds_crossref: [رقم الصنف, رقم المصنع, رقم المصنع بدون فواصل]
 let XR=[],xrBy={};
+// أرقام Geyssel من ملف Spare parts list غير الموجودة في part_ds_crossref
+const XTRA=[["829341445","500 010 690"],["829341453","511 031 370"],["829341469","100 720 100"],["829341470","500 010 640"],["829341475","500 015 796"],["829341518","100 720 101"],["829341528","507 135 340"],["829341562","500 061 030"],["829341564","501 015 479"],["829341565","539 044 954"],["829341575","501 010 630"],["829341596","500 013 500"],["829341610","507 130 345"],["829341660","507 042 036"],["829341663","501 015 090"],["829341664","500 014 680"],["829341675","100 015 132"],["829341688","420 071 037"],["829341716","100 720 110"],["829341722","491 022 170"],["829341768","511 031 375"],["829341796","491 022 160"],["829341888","500 010 710"],["829342014","500 012 240"],["829342062","511 031 466"],["829342063","511 031 465"],["829342064","511 031 460"],["829342065","501 010 620"],["829342246","500 063 022"]];
 const mk=v=>String(v==null?"":v).toUpperCase().replace(/[^A-Z0-9]/g,"");
-function setXref(rows){XR=(rows||[]).filter(x=>x&&x[0]&&x[1]).map(x=>[String(x[0]).trim(),String(x[1]).trim(),mk(x[1])]);xrBy={};XR.forEach(x=>(xrBy[x[0]]=xrBy[x[0]]||[]).push(x[1]))}
+function setXref(rows){const have=new Set((rows||[]).map(x=>x[0]+'|'+mk(x[1])));XR=(rows||[]).concat(XTRA.filter(x=>!have.has(x[0]+'|'+mk(x[1])))).filter(x=>x&&x[0]&&x[1]).map(x=>[String(x[0]).trim(),String(x[1]).trim(),mk(x[1])]);xrBy={};XR.forEach(x=>(xrBy[x[0]]=xrBy[x[0]]||[]).push(x[1]))}
 function idx(){by={};stock.forEach(r=>by[r[0]]=r);o2n={};n2o={};D.conv.forEach(c=>{(o2n[c[0]]=o2n[c[0]]||[]).push(c[2]);(n2o[c[2]]=n2o[c[2]]||[]).push(c[0])});rfi={};D.rfi.forEach(r=>(rfi[r[0]]=rfi[r[0]]||[]).push(r));rep={};D.rep.forEach(r=>(rep[r[0]]=rep[r[0]]||[]).push(r))}
 function lbl(){document.documentElement.lang=L;document.documentElement.dir=L=="ar"?"rtl":"ltr";$("t").textContent=T("t");document.title=T("t");$("q").placeholder=T("ph");$("lang").textContent=T("lang");$("m").textContent=window.__ready?(stock.length+" "+T("items")+" · "+T("upat")+": "+(window.fmtDate?window.fmtDate(date):date)):""}
 function card(r,q){const m=r[0],b=r[4],n=r[6],ex=[];
@@ -246,23 +249,39 @@ async function loadStock() {
 
 // يحمّل أرقام المورد/المصنع مرة كل ساعة على الأكثر، ويحتفظ بنسخة للعمل بدون نت
 let _xrAt = 0, _xrBusy = false;
+setXref([]); // أرقام Geyssel المضافة تعمل حتى قبل تحميل الجدول
+const xrLoaded = () => XR.length > XTRA.length;
+function xrStatus(err) {
+  let e = document.getElementById('xrs');
+  if (!e) { e = document.createElement('div'); e.id = 'xrs'; e.className = 'meta'; $('m').insertAdjacentElement('afterend', e); }
+  e.textContent = xrLoaded() ? (L == 'ar' ? 'أرقام المصنع: ' : 'Maker numbers: ') + XR.length
+    : (L == 'ar' ? 'أرقام المصنع لم تُحمَّل' : 'Maker numbers not loaded') + (err ? ': ' + err : '');
+}
+// قراءة كل صفوف جدول أرقام المصنع
+async function fetchXref(cl) {
+  const page = (f) => cl.from('part_ds_crossref').select('part_number, manufacturer', { count: 'exact' })
+    .order('part_number').order('manufacturer').range(f, f + 999);
+  const first = await page(0);
+  if (first.error) throw first.error;
+  let rows = first.data || [];
+  const jobs = []; for (let f = 1000; f < (first.count || 0); f += 1000) jobs.push(page(f));
+  for (const r of await Promise.all(jobs)) { if (r.error) throw r.error; rows = rows.concat(r.data || []); }
+  return rows;
+}
 async function loadXref() {
   if (_xrBusy || (_xrAt && Date.now() - _xrAt < 3600000)) return;
   _xrBusy = true;
   try {
-    if (!XR.length) { const c = await idbGet('xref'); if (c && c.length) { setXref(c); run(); } }
+    if (!xrLoaded()) { const c = await idbGet('xref'); if (c && c.length) { setXref(c); xrStatus(); run(); } }
     if (!navigator.onLine) return;
-    const page = (f) => sb.from('part_ds_crossref').select('part_number, manufacturer', { count: 'exact' })
-      .order('part_number').order('manufacturer').range(f, f + 999);
-    const first = await page(0);
-    if (first.error) throw first.error;
-    let rows = first.data || [];
-    const jobs = []; for (let f = 1000; f < (first.count || 0); f += 1000) jobs.push(page(f));
-    for (const r of await Promise.all(jobs)) { if (r.error) throw r.error; rows = rows.concat(r.data || []); }
-    if (!rows.length) return;
+    let rows = [], err = null;
+    try { rows = await fetchXref(sb); } catch (e) { err = e; }
+    // لو صلاحية الحساب المسجَّل لا ترجع صفوفًا، نقرأ الجدول بالمفتاح العام
+    if (!rows.length) rows = await fetchXref(window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'xref-public' } }));
+    if (!rows.length) { xrStatus(err ? err.message : (L == 'ar' ? 'الجدول فارغ' : 'empty table')); return; }
     const list = rows.map(r => [r.part_number, r.manufacturer]);
-    setXref(list); idbSet('xref', list); _xrAt = Date.now(); run();
-  } catch (e) { console.error('Xref load error:', e); }
+    setXref(list); idbSet('xref', list); _xrAt = Date.now(); xrStatus(); run();
+  } catch (e) { console.error('Xref load error:', e); xrStatus(e.message || String(e)); }
   finally { _xrBusy = false; }
 }
 
