@@ -70,7 +70,9 @@ const mk=v=>String(v==null?"":v).toUpperCase().replace(/[^A-Z0-9]/g,"");
 NOSIG.forEach(x=>x[3]=mk(x[0]));
 function setXref(rows){const have=new Set((rows||[]).map(x=>x[0]+'|'+mk(x[1])));XR=(rows||[]).concat(XTRA.filter(x=>!have.has(x[0]+'|'+mk(x[1])))).filter(x=>x&&x[0]&&x[1]).map(x=>[String(x[0]).trim(),String(x[1]).trim(),mk(x[1])]);xrBy={};XR.forEach(x=>(xrBy[x[0]]=xrBy[x[0]]||[]).push(x[1]))}
 function idx(){by={};stock.forEach(r=>by[r[0]]=r);o2n={};n2o={};D.conv.forEach(c=>{(o2n[c[0]]=o2n[c[0]]||[]).push(c[2]);(n2o[c[2]]=n2o[c[2]]||[]).push(c[0])});rfi={};D.rfi.forEach(r=>(rfi[r[0]]=rfi[r[0]]||[]).push(r));rep={};D.rep.forEach(r=>(rep[r[0]]=rep[r[0]]||[]).push(r))}
-function lbl(){document.documentElement.lang=L;document.documentElement.dir=L=="ar"?"rtl":"ltr";$("t").textContent=T("t");document.title=T("t");$("q").placeholder=T("ph");$("lang").textContent=T("lang");$("m").textContent=window.__ready?(stock.length+" "+T("items")+" · "+T("upat")+": "+(window.fmtDate?window.fmtDate(date):date)):""}
+// أزرار ثابتة خارج البطاقات تتغير مع اللغة
+function lblBtns(){const r=$("search_req_btn"),o=$("dr_o");if(r)r.textContent=L=="ar"?"طلب رقم":"Request part";if(o)o.textContent=L=="ar"?"خروج":"Logout";if($("xrs"))xrStatus()}
+function lbl(){lblBtns();document.documentElement.lang=L;document.documentElement.dir=L=="ar"?"rtl":"ltr";$("t").textContent=T("t");document.title=T("t");$("q").placeholder=T("ph");$("lang").textContent=T("lang");$("m").textContent=window.__ready?(stock.length+" "+T("items")+" · "+T("upat")+": "+(window.fmtDate?window.fmtDate(date):date)):""}
 function card(r,q){const m=r[0],b=r[4],n=r[6],ex=[];
 let h='<div class="card"><span class="pn" data-c="'+esc(m)+'">'+esc(m)+'</span><div class="desc">'+esc(r[2])+'</div><div class="row"><span>'+T("bin")+':</span><span class="bin">'+esc(b||T("nobin"))+'</span><span class="tag '+(n>0?"ok":"zero")+'">'+T("stock")+": "+n+" "+esc(r[5])+'</span>'+(n>0?'<button class="dsp" data-d="'+esc(m)+'">'+(L=="ar"?"صرف":"Issue")+'</button>':'')+'<button class="dsp nw" data-n="'+esc(m)+'">'+(L=="ar"?"طلب جديد":"New order")+'</button></div>';
 if(r[3])h+='<div class="row"><span>'+T("mpn")+':</span><span dir="ltr">'+esc(r[3])+'</span></div>';
@@ -259,7 +261,9 @@ async function loadStock() {
 let _xrAt = 0, _xrBusy = false;
 setXref([]); // أرقام Geyssel المضافة تعمل حتى قبل تحميل الجدول
 const xrLoaded = () => XR.length > XTRA.length;
+let _xrErr = '';
 function xrStatus(err) {
+  if (err !== undefined) _xrErr = err; else err = _xrErr;
   let e = document.getElementById('xrs');
   if (!e) { e = document.createElement('div'); e.id = 'xrs'; e.className = 'meta'; $('m').insertAdjacentElement('afterend', e); }
   e.textContent = xrLoaded() ? (L == 'ar' ? 'أرقام المصنع: ' : 'Maker numbers: ') + XR.length
@@ -288,7 +292,7 @@ async function loadXref() {
     if (!rows.length) rows = await fetchXref(window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'xref-public' } }));
     if (!rows.length) { xrStatus(err ? err.message : (L == 'ar' ? 'الجدول فارغ' : 'empty table')); return; }
     const list = rows.map(r => [r.part_number, r.manufacturer]);
-    setXref(list); idbSet('xref', list); _xrAt = Date.now(); xrStatus(); run();
+    setXref(list); idbSet('xref', list); _xrAt = Date.now(); xrStatus(''); run();
   } catch (e) { console.error('Xref load error:', e); xrStatus(e.message || String(e)); }
   finally { _xrBusy = false; }
 }
@@ -626,7 +630,7 @@ window.openN=openN;
     btn = document.createElement("button");
     btn.id = "search_req_btn";
     btn.type = "button";
-    btn.textContent = "طلب رقم";
+    btn.textContent = L == "ar" ? "طلب رقم" : "Request part";
     btn.style.cssText = "margin-top:12px;margin-inline-start:8px;padding:8px 14px;border-radius:8px;border:1px solid #38bdf8;background:#e0f2fe;color:#0369a1;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0;";
     inp.insertAdjacentElement("afterend", btn);
   }
