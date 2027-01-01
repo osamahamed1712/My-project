@@ -567,7 +567,7 @@ sv("sb_issue_queue",Q);e.remove();renderWarehouse(window.__lastSb||[]);refreshWa
 $("r").addEventListener("click",e=>{const p=e.target.dataset&&e.target.dataset.d;if(p)openD(p)});
 window.mkDrawer=function(){if($("drw"))return;const d=document.createElement("div");d.id="drw";let o=0;
 d.style.cssText="position:fixed;top:40%;left:0;z-index:8000;transform:translateX(-100%);transition:transform .2s";
-d.innerHTML='<div style="background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 0;padding:8px;display:flex;flex-direction:column;gap:8px"><button id="dr_o">'+w("خروج","Logout")+'</button><div style="font-size:11px;color:var(--mute);text-align:center">v15</div></div><button id="dr_t" style="position:absolute;left:100%;top:50%;transform:translateY(-50%);border-radius:0 10px 10px 0;padding:14px 6px">›</button>';
+d.innerHTML='<div style="background:var(--card);border:1px solid var(--line);border-radius:0 12px 12px 0;padding:8px;display:flex;flex-direction:column;gap:8px"><button id="dr_o">'+w("خروج","Logout")+'</button><div style="font-size:11px;color:var(--mute);text-align:center">v16</div></div><button id="dr_t" style="position:absolute;left:100%;top:50%;transform:translateY(-50%);border-radius:0 10px 10px 0;padding:14px 6px">›</button>';
 document.body.appendChild(d);const tg=()=>{o=!o;d.style.transform=o?"none":"translateX(-100%)";$("dr_t").textContent=o?"‹":"›"};
 $("dr_t").onclick=tg;
 const bb=document.createElement("button");bb.id="dr_b";bb.setAttribute("aria-label","Back");bb.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="#fff"/></svg>';const q0=$("q"),row=document.createElement("div");row.id="qrow";q0.parentNode.insertBefore(row,q0);row.appendChild(bb);row.appendChild(q0);bb.onclick=()=>{const m=$("dsp_m");if(m)m.remove();$("q").value="";run();window.scrollTo(0,0);if(o)tg()};
@@ -661,7 +661,7 @@ window.openN=openN;
 <style>#rq.card{display:none!important}</style>
 <script>
 (function(){
-const APP_VER=15,ar=()=>L=="ar";let shown=false;
+const APP_VER=16,ar=()=>L=="ar";let shown=false;
 function bar(r){if(shown||$("upd_b"))return;shown=true;const d=document.createElement("div");d.id="upd_b";
 d.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:7000;background:#1c4b8a;color:#fff;padding:12px;display:flex;gap:8px;align-items:center;font-size:15px";
 d.innerHTML='<div style="flex:1">'+(ar()?"تحديث جديد متاح: ":"Update available: ")+(r.version_name||r.version_code)+(r.notes?" — "+String(r.notes).replace(/</g,"&lt;"):"")+'</div><button id="upd_go" style="background:#fff;color:#1c4b8a;border:0;border-radius:8px;padding:8px 14px;font-weight:800">'+(ar()?"تحميل":"Download")+'</button><button id="upd_x" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 12px">'+(ar()?"لاحقًا":"Later")+'</button>';
@@ -679,5 +679,42 @@ window.checkUpdate=async function(){if(!navigator.onLine)return;try{const x=awai
     });
   }
 </script>
+<script>
+(function(){
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+const ar=()=>L=="ar",ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+const nz=s=>String(s).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه");
+// Arabic part words -> English words used in the stock descriptions (extend freely: "english":"arabic synonyms")
+const WORDS={valve:"صمام بلف فالف محبس",solenoid:"سولينويد سولنويد",sensor:"حساس سنسور سينسور",motor:"موتور محرك",pump:"طلمبه مضخه بمب",gear:"ترس تروس جير",belt:"سير سيور حزام",chain:"جنزير سلسله شين",bearing:"رولمان بيرنج محمل",bolt:"مسمار برغي بولت",screw:"قلاووظ سكروه",nut:"صاموله عزقه",washer:"وردها وردة رنجه",hose:"خرطوم شلنج",cable:"كابل سلك",filter:"فلتر مرشح",cylinder:"اسطوانه سلندر",piston:"بستم مكبس",shaft:"عمود عامود شافت",switch:"مفتاح سويتش",relay:"ريلاي ريليه",roller:"بكره رولر",pulley:"بولي",knife:"سكينه سكين",nozzle:"بشبوره نوزل",seal:"جوان سيل",spring:"سوسته زنبرك",lamp:"لمبه مصباح",coupling:"كوبلنج",cover:"غطاء غطا",bracket:"كتيفه حامل",plate:"لوح لوحه صاج",pipe:"ماسوره مواسير انبوب",connector:"وصله موصل كونكتور",regulator:"منظم ريجيوليتر",compressor:"ضاغط كباس",fan:"مروحه",brush:"فرشه",clutch:"دبرياج",brake:"فرامل",fuse:"فيوز",contactor:"كونتاكتور",flange:"فلانشه",joint:"مفصل",lock:"قفل",handle:"مقبض",glass:"زجاج",rubber:"كاوتش مطاط",magnet:"مغناطيس ماجنت",bush:"جلبه بوشه",pin:"دبوس",key:"خابور",rod:"ذراع",tube:"انبوبه",tank:"خزان تانك",gauge:"مانوميتر عداد",heater:"سخان",level:"ليفل",light:"ضوء لايت",lever:"ذراع"};
+const A2E={};for(const e in WORDS)WORDS[e].split(" ").forEach(a=>{A2E[nz(a)]=e});
+const DW={};("zero:0 oh:0 one:1 two:2 three:3 four:4 five:5 six:6 seven:7 eight:8 nine:9 صفر:0 واحد:1 واحده:1 اتنين:2 تنين:2 اثنين:2 اثنان:2 ثلاثه:3 تلاته:3 ثلاث:3 اربعه:4 اربع:4 خمسه:5 خمس:5 سته:6 ست:6 سبعه:7 سبع:7 ثمانيه:8 تمانيه:8 ثمان:8 تمان:8 تسعه:9 تسع:9").split(" ").forEach(p=>{const k=p.split(":");DW[nz(k[0])]=k[1]});
+function voiceNorm(t){
+t=String(t).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+let tk=t.toLowerCase().replace(/[،,.\-_/]+/g," ").split(/\s+/).filter(Boolean).map(w=>DW[nz(w)]!==undefined?DW[nz(w)]:w);
+const j=[];for(const w of tk){if(/^\d+$/.test(w)&&j.length&&/^\d+$/.test(j[j.length-1]))j[j.length-1]+=w;else j.push(w)}
+const res=[];for(const w of j){if(!/[\u0600-\u06FF]/.test(w)){res.push(w);continue}
+const b=nz(w),c=[b,b.replace(/^ال/,""),b.replace(/ات$/,""),b.replace(/^ال/,"").replace(/ات$/,""),b.replace(/^ال/,"").replace(/ه$/,"")];
+const hit=c.map(x=>A2E[x]).find(Boolean);if(hit)res.push(hit)}
+return res.length?res.join(" "):t.trim()}
+window.voiceNorm=voiceNorm;
+const vl=()=>ls("voice_lang")||(ar()?"ar":"en");
+let tip=null,tt=0;function say(m,ms){if(!tip){tip=document.createElement("div");tip.style.cssText="position:fixed;bottom:16px;left:12px;right:12px;z-index:12000;background:#222;color:#fff;padding:10px;border-radius:10px;font-size:15px;text-align:center";document.body.appendChild(tip)}tip.textContent=m;tip.style.display="block";clearTimeout(tt);if(ms)tt=setTimeout(()=>{tip.style.display="none"},ms)}
+const hide=()=>{if(tip)tip.style.display="none"};
+let rec=null,on=false;
+function start(){if(on){try{rec.stop()}catch(e){}return}
+rec=new SR();rec.lang=vl()=="ar"?"ar-EG":"en-US";rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=false;
+rec.onstart=()=>{on=true;$("mic").classList.add("on");say(ar()?"اتكلم دلوقتي…":"Listening…",0)};
+rec.onresult=e=>{let s="";for(let i=0;i<e.results.length;i++)s+=e.results[i][0].transcript+" ";$("q").value=voiceNorm(s);run()};
+rec.onerror=e=>{const m={"not-allowed":["اسمح بالمايك من إعدادات المتصفح","Allow the microphone in browser settings"],"service-not-allowed":["اسمح بالمايك من إعدادات المتصفح","Allow the microphone in browser settings"],"no-speech":["ماسمعتش حاجة","Nothing heard"],"audio-capture":["مفيش مايك","No microphone"],network:["البحث الصوتي محتاج إنترنت","Voice search needs internet"]}[e.error];if(m)say(ar()?m[0]:m[1],3500)};
+rec.onend=()=>{on=false;const m=$("mic");if(m)m.classList.remove("on");hide()};
+try{rec.start()}catch(e){}}
+const st=document.createElement("style");st.textContent="#micbox{display:flex;gap:6px;align-items:stretch}#mic,#mlang{border-radius:10px;border:2px solid var(--acc);background:#fff;color:var(--acc);display:flex;align-items:center;justify-content:center;padding:0}#mic{width:56px}#mlang{width:46px;font-weight:800;font-size:15px}#mic.on{background:#c62828;border-color:#c62828;color:#fff;animation:mp 1s infinite}@keyframes mp{50%{opacity:.6}}";document.head.appendChild(st);
+const upd=()=>{const b=$("mlang");if(b)b.textContent=vl()=="ar"?"عربي":"EN"};
+setInterval(()=>{const row=$("qrow");if(!row||$("micbox"))return;const box=document.createElement("div");box.id="micbox";
+box.innerHTML='<button id="mlang" type="button" aria-label="Voice language"></button><button id="mic" type="button" aria-label="Voice search"><svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>';
+row.appendChild(box);$("mic").onclick=start;$("mlang").onclick=()=>{ls("voice_lang",vl()=="ar"?"en":"ar");upd();say(vl()=="ar"?"البحث الصوتي: عربي":"Voice search: English",1500)};upd()},700);
+})();
+</script>
+
 </body>
 </html>
